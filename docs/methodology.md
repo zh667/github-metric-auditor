@@ -1,7 +1,7 @@
 # Methodology
 
-Methodology version `0.6` adds richer stratified profile summaries and a separate analytical
-comparison gate. The version changes whenever report interpretation changes.
+Methodology version `0.7` adds structured external-event correlation, identity-free collection
+planning, and artifact verification. The version changes whenever report interpretation changes.
 
 ## Data completeness first
 
@@ -51,7 +51,11 @@ never interprets the empty timeline as zero Stars.
 
 ## Alternative explanations
 
-Release dates are checked deterministically. Web-enabled Agent runs additionally search for dated launch posts, community discussions, media coverage, and other events near a burst.
+Release dates are checked deterministically. Web-enabled Agent runs additionally search for dated
+launch posts, community discussions, media coverage, and other events near a burst. Checked sources
+can be attached with `events`; only source type, publication timestamp, and HTTPS URL are retained.
+Alignment inside the primary 30-minute window, on the same day, or within seven preceding days is a
+plausible alternative explanation, not proof of causation or automatic exoneration.
 
 If web search is unavailable, external attribution is `not_checked`, not “none found.”
 

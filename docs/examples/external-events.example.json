@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "repository": "owner/repository",
+  "status": "checked",
+  "checked_at": "2026-08-22T12:00:00Z",
+  "events": [
+    {
+      "source_type": "launch",
+      "published_at": "2026-08-20T09:30:00Z",
+      "url": "https://example.org/dated-launch-page"
+    }
+  ]
+}

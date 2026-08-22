@@ -65,6 +65,6 @@ audience size.
 
 ## Deferred evidence
 
-Methodology `0.6` does not collect full multi-page account graphs, Issue comments or semantic text,
+Methodology `0.7` does not collect full multi-page account graphs, Issue comments or semantic text,
 Fork commit authorship, Star removals, historical snapshots, or paid-service transaction evidence.
 Do not imply those checks ran.
