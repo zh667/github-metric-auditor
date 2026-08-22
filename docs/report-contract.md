@@ -11,17 +11,19 @@ Every standard report includes:
 7. account-quality and creation-clustering aggregates;
 8. network cohort coverage, history truncation, and anonymized background-adjusted ranks;
 9. Issue/Fork page coverage, aggregate descriptors, and Star-cohort overlap;
-10. release correlations and external-event check status;
-11. missing evidence and limitations;
-12. strongest alternative explanation;
-13. facts that would change the interpretation;
-14. a clear non-attribution disclaimer.
+10. Issue/pull-request author-source aggregates and contributor concentration;
+11. release correlations and external-event check status;
+12. missing evidence and limitations;
+13. strongest alternative explanation;
+14. facts that would change the interpretation;
+15. a clear non-attribution disclaimer.
 
 Machine-readable artifacts use explicit schema and methodology version fields. Public Markdown
 reports contain aggregate values by default. Raw local evidence may retain account identifiers and
 co-starred repository names for reproducibility. Those identities are omitted from Markdown ranks.
 Issue titles and bodies are never retained; normalized title fingerprints remain only in raw local
-evidence and are not copied to analysis or Markdown.
+evidence and are not copied to analysis or Markdown. Pull-request titles, bodies, branch names, and
+commit details are discarded. Contributor names and email addresses are not stored.
 
 Matched repository comparisons write `comparison.json`, aggregate `report.md`, and `manifest.json`.
 The command refuses inputs with mismatched methodology, depth, completeness class, phase

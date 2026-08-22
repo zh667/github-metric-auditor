@@ -2,7 +2,7 @@
 
 Evidence-first, reproducible audits of suspicious GitHub repository metrics.
 
-> Status: audit, matched comparison, and local snapshot history v0.4. This project detects anomalous interaction patterns; it does not prove
+> Status: audit, matched comparison, local snapshot history, and participant provenance v0.5. This project detects anomalous interaction patterns; it does not prove
 > that a repository owner purchased or coordinated activity.
 
 ## Why
@@ -24,8 +24,11 @@ GitHub Metric Auditor aims to connect those ends with a local, inspectable workf
   alone.
 - Collects privacy-minimized Issue and Fork pages, then measures timing concentration, exact-title
   descriptor groups, visible post-Fork pushes, and overlap with the Star microburst cohort.
+- Classifies Issue and pull-request authors by repository relationship and summarizes contributor
+  concentration without exposing usernames in analysis or Markdown.
 - Preserves raw evidence, analysis JSON, an aggregate Markdown report, and a SHA-256 manifest.
-- Checkpoints every Star, Issue, and Fork page, profile, and public account-history request.
+- Checkpoints every Star, Issue, pull-request, contributor, and Fork page, profile, and public
+  account-history request.
 - Compares repositories only when methodology, depth, signal availability, and coverage are
   compatible.
 - Diffs two snapshots of one repository, keeping changed account identifiers in a local-only
@@ -64,7 +67,8 @@ If GitHub rate-limits a run, keep `raw.partial.json` and rerun the same command 
 `--restart` only when you intend to discard the checkpoint or overwrite completed artifacts.
 Standard mode requests up to 60 accounts per network cohort when a qualifying microburst exists.
 Use `--network-sample 0` to skip that phase or another non-negative value to bound it explicitly.
-Use `--max-community-pages` to bound the independently sampled Issue and Fork page sets.
+Use `--max-community-pages` to bound the independently sampled Issue, pull-request, contributor,
+and Fork page sets.
 
 Compare two or more completed audits only when their collection contracts match:
 
@@ -121,6 +125,7 @@ not prove fraud.
 - [Methodology](docs/methodology.md)
 - [Network methodology](docs/network-methodology.md)
 - [Issue/Fork methodology](docs/community-methodology.md)
+- [Participation provenance methodology](docs/participation-methodology.md)
 - [Comparison and monitoring methodology](docs/comparison-methodology.md)
 - [Report contract](docs/report-contract.md)
 - [Roadmap](docs/roadmap.md)

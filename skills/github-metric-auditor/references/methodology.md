@@ -1,6 +1,6 @@
 # Methodology
 
-Methodology version `0.3` is an exploratory Star, network, and Issue/Fork audit, not a trained fraud
+Methodology version `0.5` is an exploratory Star, network, Issue/Fork, and participation audit, not a trained fraud
 classifier.
 
 ## Order of operations
@@ -14,8 +14,10 @@ classifier.
    time-stratified baseline.
 6. Treat related fields as evidence families rather than independent votes.
 7. Inspect privacy-minimized Issue/Fork concentration and overlap with the Star microburst cohort.
-8. Correlate bursts with GitHub releases and research dated external events.
-9. State the strongest alternative explanation and missing evidence.
+8. Summarize Issue/pull-request author provenance and contributor concentration as descriptive
+   context only.
+9. Correlate bursts with GitHub releases and research dated external events.
+10. State the strongest alternative explanation and missing evidence.
 
 ## Sampling
 
@@ -27,7 +29,8 @@ classifier.
   than suspicious.
 - Network cohorts are deterministic from the recorded seed. Each selected account contributes only
   its most recent public Star-history page, and truncation is reported.
-- Issue and Fork pages are deterministic, independently capped, and checkpointed. Titles become
+- Issue, pull-request, contributor, and Fork pages are deterministic, independently capped, and
+  checkpointed. Titles become
   exact-match fingerprints before storage; Issue titles and bodies are discarded.
 
 ## Evidence levels
@@ -35,7 +38,7 @@ classifier.
 - `insufficient`: declared Stars, collected Stars, or timeline coverage cannot support inference.
 - `low`: no multi-family anomaly crossed the exploratory rules.
 - `moderate`: at least two independent evidence families cross the exploratory rules.
-- `high`: intentionally unavailable in methodology `0.3`.
+- `high`: intentionally unavailable in methodology `0.5`.
 
 The level describes evidence of anomalous interaction patterns. It does not describe repository
 quality and does not attribute behavior to a repository owner.

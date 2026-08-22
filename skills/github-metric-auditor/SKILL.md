@@ -23,6 +23,8 @@ Read [methodology.md](references/methodology.md) and
 [privacy-and-language.md](references/privacy-and-language.md) before interpreting results. Read
 [network-methodology.md](references/network-methodology.md) when a network cohort was collected, and
 [community-methodology.md](references/community-methodology.md) when Issue/Fork pages were collected.
+Read [participation-methodology.md](references/participation-methodology.md) when Issue,
+pull-request, or contributor provenance was collected.
 Read [comparison-methodology.md](references/comparison-methodology.md) before comparing repositories
 or interpreting snapshot changes.
 Read
@@ -48,7 +50,7 @@ Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
    and has no third-party runtime dependency.
 5. If collection stops at a GitHub rate limit, preserve `raw.partial.json`, report the reset time if
    provided, and rerun the same command later. It resumes completed pages, profiles, and account
-   histories and Issue/Fork pages.
+   histories and Issue/pull-request/contributor/Fork pages.
 6. Inspect `manifest.json`, `analysis.json`, and `report.md`. Lead with coverage and omitted signals
    before discussing the evidence level.
 7. If burst days exist and browsing is available, search the repository name plus each burst date
@@ -101,7 +103,8 @@ Use `--restart` only to discard a partial checkpoint or overwrite completed arti
 `--seed`, `--profile-sample`, `--network-sample`, `--max-star-pages`, and
 `--max-community-pages` only when the user needs an explicitly bounded or repeatable variant;
 report every override. `--network-sample` is the requested size of each target/control cohort, not
-their combined size. `--max-community-pages` independently caps both Issue and Fork page plans.
+their combined size. `--max-community-pages` independently caps Issue, pull-request, contributor,
+and Fork page plans.
 
 ## Interpretation contract
 

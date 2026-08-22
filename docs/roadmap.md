@@ -36,7 +36,21 @@
 - [x] one-shot local monitoring with no built-in scheduler or target interaction;
 - [x] retain monitoring in the main Skill until recurring use justifies a narrower Skill.
 
-## Milestone 5 — 1.0 stabilization
+## Milestone 5 — Community provenance
+
+- [x] classify Issue and pull-request authors from GitHub's public association fields;
+- [x] distinguish repository-owner, internal, prior-contributor, first-time, external, bot, and
+  unknown participation;
+- [x] summarize pull-request merge context and contributor concentration;
+- [x] keep identities in local raw evidence and aggregate public outputs;
+- [x] treat provenance as descriptive context rather than anomaly evidence.
+
+## Milestone 6 — Pre-1.0 calibration and operations
+
+- stratified Star-account profile summaries and analytical comparison gates;
+- structured external-event evidence and artifact verification/planning tools.
+
+## Milestone 7 — 1.0 stabilization
 
 - broader holdout and real-repository regression coverage;
 - compatibility and upgrade guarantees for public artifact schemas;

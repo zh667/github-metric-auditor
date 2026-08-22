@@ -3,14 +3,16 @@
 All JSON files are UTF-8 and use explicit `schema_version`, `software_version`, and
 `methodology_version` fields where applicable.
 
-Methodology `0.4` writes raw and analysis schema `1.2`. The analyzer accepts older evidence that
-lacks `network_sample`, `issue_pages`, or `fork_pages` and records those phases as `not_run`.
+Methodology `0.5` writes raw and analysis schema `1.3`. The analyzer accepts older evidence that
+lacks `network_sample`, `issue_pages`, `pull_pages`, `contributor_pages`, or `fork_pages` and records
+those phases as `not_run`.
 
 ## raw.json
 
 Contains sanitized repository metadata, community counts, GitHub releases, timestamped Stargazer
 pages, minimal numeric/boolean profile observations, bounded public Star-history events,
-privacy-minimized Issue descriptors, minimal Fork metadata, collection options, progress, and
+privacy-minimized Issue descriptors, minimal pull-request/contributor/Fork metadata, collection
+options, progress, and
 collection errors. It may contain public GitHub usernames, co-starred repository names, and Issue
 title fingerprints. It never contains Issue titles/bodies, profile text, a credential, or a request
 authorization header.
@@ -29,6 +31,8 @@ Contains:
 - `network`: cohort coverage, truncation, background-adjusted repository aggregates, and signal;
 - `community_consistency`: Issue/Fork coverage, aggregate descriptors, cross-cohort overlap, and
   one calibrated evidence-family result;
+- `participation_provenance`: aggregate Issue/pull-request author-source categories, merge context,
+  Star-cohort overlap, contributor coverage, and contribution concentration;
 - `release_correlations`: releases up to seven days before burst candidates;
 - `evidence`: calibrated level and qualifying evidence families;
 - `limitations`: omitted, incomplete, and unsupported evidence.
@@ -37,7 +41,7 @@ Contains:
 
 An aggregate human-readable view. It intentionally excludes account identifiers and co-starred
 repository names, and separates observations from inferences and attribution boundaries.
-It also excludes Issue/Fork account identifiers and title fingerprints.
+It also excludes Issue/pull-request/Fork/contributor account identifiers and title fingerprints.
 
 ## manifest.json
 

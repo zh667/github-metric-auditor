@@ -38,6 +38,7 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     profiles = analysis["profiles"]
     network = analysis["network"]
     community_consistency = analysis["community_consistency"]
+    participation = analysis["participation_provenance"]
     evidence = analysis["evidence"]
 
     lines = [
@@ -290,6 +291,68 @@ def render_markdown(analysis: dict[str, Any]) -> str:
             "",
             "Low participation, unanswered Issues, and Forks without later pushes are descriptive "
             "only. They do not qualify without a concentrated pattern and cross-cohort overlap.",
+            "",
+        ]
+    )
+
+    issue_source = participation["issues"]
+    pull_source = participation["pull_requests"]
+    contributor_source = participation["contributors"]
+    source_labels = (
+        ("owner", "Owner"),
+        ("member_or_collaborator", "Member or collaborator"),
+        ("contributor", "Existing contributor"),
+        ("first_time", "First-time contributor"),
+        ("external", "External"),
+        ("bot", "Bot"),
+        ("unknown", "Unknown"),
+    )
+    lines.extend(
+        [
+            "## Observation — community participant provenance",
+            "",
+            f"Method: `{participation['method']}`. Status: **{participation['strength']}**. "
+            f"{participation['interpretation']}",
+            "",
+            "| Author source | Issues | Pull requests |",
+            "|---|---:|---:|",
+        ]
+    )
+    for key, label in source_labels:
+        issue_metric = issue_source["categories"][key]
+        pull_metric = pull_source["categories"][key]
+        lines.append(
+            f"| {label} | {issue_metric['count']} ({_percent(issue_metric['rate'])}) | "
+            f"{pull_metric['count']} ({_percent(pull_metric['rate'])}) |"
+        )
+    lines.extend(
+        [
+            "",
+            "| Participation descriptor | Value |",
+            "|---|---:|",
+            f"| External-community Issues | {issue_source['external_community']['count']} "
+            f"({_percent(issue_source['external_community']['rate'])}) |",
+            f"| External-community Pull Requests | "
+            f"{pull_source['external_community']['count']} "
+            f"({_percent(pull_source['external_community']['rate'])}) |",
+            f"| Merged Pull Requests | {pull_source['merged']['count']} "
+            f"({_percent(pull_source['merged']['rate'])}) |",
+            f"| External Issue authors also in Star microburst | "
+            f"{issue_source['star_microburst_overlap']['external_authors']} |",
+            f"| External Pull Request authors also in Star microburst | "
+            f"{pull_source['star_microburst_overlap']['external_authors']} |",
+            f"| Contributor rows collected | "
+            f"{contributor_source['coverage']['collected']} / "
+            f"{contributor_source['coverage']['declared']} "
+            f"({_percent(contributor_source['coverage']['rate'])}) |",
+            f"| Owner share of collected contributions | "
+            f"{_percent(contributor_source['owner_contributions']['rate'])} |",
+            f"| Top contributor share | {_percent(contributor_source['top_contributor_share'])} |",
+            f"| Top three contributor share | {_percent(contributor_source['top_three_share'])} |",
+            "",
+            "These values describe where participation comes from. Maintainer-created Issues, "
+            "owner-concentrated commits, and limited external Pull Requests are common in small "
+            "projects and do not independently qualify as anomaly evidence.",
             "",
         ]
     )

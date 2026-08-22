@@ -87,7 +87,9 @@ def _overlap(accounts: set[str], star_accounts: set[str]) -> dict[str, Any]:
     }
 
 
-def _star_microburst_accounts(raw: dict[str, Any], timing: dict[str, Any] | None) -> set[str]:
+def detected_star_microburst_accounts(
+    raw: dict[str, Any], timing: dict[str, Any] | None
+) -> set[str]:
     candidates = (timing or {}).get("microbursts", {}).get("candidate_days", [])
     strongest = max(
         (item for item in candidates if item.get("qualifies_for_network_sample")),
@@ -142,7 +144,7 @@ def analyze_community(raw: dict[str, Any], timing: dict[str, Any] | None = None)
         for item in forks
         if item.get("owner", {}).get("login")
     }
-    star_accounts = _star_microburst_accounts(raw, timing)
+    star_accounts = detected_star_microburst_accounts(raw, timing)
 
     issue_24h_rows = _densest_rows(issues, "created_at", timedelta(hours=24))
     fork_24h_rows = _densest_rows(forks, "created_at", timedelta(hours=24))
