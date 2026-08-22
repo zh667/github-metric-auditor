@@ -2,7 +2,7 @@
 
 Evidence-first, reproducible audits of suspicious GitHub repository metrics.
 
-> Status: Star + network audit v0.2. This project detects anomalous interaction patterns; it does not prove
+> Status: Star + network + Issue/Fork audit v0.3. This project detects anomalous interaction patterns; it does not prove
 > that a repository owner purchased or coordinated activity.
 
 ## Why
@@ -22,11 +22,13 @@ GitHub Metric Auditor aims to connect those ends with a local, inspectable workf
 - For qualifying microbursts, compares co-starring overlap and 30-minute synchrony against a
   same-size, time-stratified account cohort. Popular repositories do not qualify from raw overlap
   alone.
+- Collects privacy-minimized Issue and Fork pages, then measures timing concentration, exact-title
+  descriptor groups, visible post-Fork pushes, and overlap with the Star microburst cohort.
 - Preserves raw evidence, analysis JSON, an aggregate Markdown report, and a SHA-256 manifest.
-- Checkpoints every page, profile, and public account-history request so collection can resume.
+- Checkpoints every Star, Issue, and Fork page, profile, and public account-history request.
 - Runs with Python's standard library; development and tests use Pytest and Ruff.
 
-Issue/Fork consistency analysis, comparisons, and monitoring remain on the roadmap.
+Repository comparisons and monitoring remain on the roadmap.
 
 ## Quick start
 
@@ -47,7 +49,7 @@ The default artifact directory is `audit-output/owner-repo/`. A successful run c
 - `report.md` — aggregate human-readable report without account identifiers;
 - `manifest.json` — versions, seed, coverage, and artifact hashes.
 
-For a quick pass without profile or account-history requests:
+For a quick pass without profile or account-history requests (Issue/Fork pages still run):
 
 ```powershell
 python skills/github-metric-auditor/scripts/ghma.py audit owner/repo --depth triage
@@ -57,6 +59,7 @@ If GitHub rate-limits a run, keep `raw.partial.json` and rerun the same command 
 `--restart` only when you intend to discard the checkpoint or overwrite completed artifacts.
 Standard mode requests up to 60 accounts per network cohort when a qualifying microburst exists.
 Use `--network-sample 0` to skip that phase or another non-negative value to bound it explicitly.
+Use `--max-community-pages` to bound the independently sampled Issue and Fork page sets.
 
 ## Install the Codex Skill
 
@@ -93,6 +96,7 @@ not prove fraud.
 - [Architecture](docs/architecture.md)
 - [Methodology](docs/methodology.md)
 - [Network methodology](docs/network-methodology.md)
+- [Issue/Fork methodology](docs/community-methodology.md)
 - [Report contract](docs/report-contract.md)
 - [Roadmap](docs/roadmap.md)
 - [Security policy](SECURITY.md)

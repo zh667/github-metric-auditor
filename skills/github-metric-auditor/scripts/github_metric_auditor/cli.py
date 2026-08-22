@@ -52,6 +52,11 @@ def _parser() -> argparse.ArgumentParser:
         help="Maximum evenly spaced stargazer pages (triage: 10; standard: 100)",
     )
     audit.add_argument(
+        "--max-community-pages",
+        type=int,
+        help="Maximum evenly spaced Issue and Fork pages (triage: 10; standard: 100)",
+    )
+    audit.add_argument(
         "--restart",
         action="store_true",
         help="Discard a partial checkpoint or overwrite completed artifacts",
@@ -108,9 +113,13 @@ def _run_audit(args: argparse.Namespace) -> int:
     max_star_pages = args.max_star_pages
     if max_star_pages is None:
         max_star_pages = 10 if args.depth == "triage" else 100
+    max_community_pages = args.max_community_pages
+    if max_community_pages is None:
+        max_community_pages = 10 if args.depth == "triage" else 100
     _validate_non_negative("--profile-sample", profile_sample)
     _validate_non_negative("--network-sample", network_sample)
     _validate_non_negative("--max-star-pages", max_star_pages)
+    _validate_non_negative("--max-community-pages", max_community_pages)
 
     raw, partial_path = collect_raw(
         args.repository,
@@ -120,6 +129,7 @@ def _run_audit(args: argparse.Namespace) -> int:
         network_sample_size=network_sample,
         seed=args.seed,
         max_star_pages=max_star_pages,
+        max_community_pages=max_community_pages,
         restart=args.restart,
     )
     paths = write_artifacts(raw, output_dir, partial_path)

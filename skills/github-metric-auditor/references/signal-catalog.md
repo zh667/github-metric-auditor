@@ -42,6 +42,19 @@ At least 20 completed accounts and 80% request coverage are required per cohort.
 qualifying repositories produce a moderate network signal; three or more produce a strong network
 signal. This is one evidence family, not one vote per repository.
 
+## Issue and Fork consistency
+
+Issue/Fork collection is privacy-minimized and page-bounded. The report compares 24-hour and
+seven-day concentration, normalized exact-title group counts, old open zero-response descriptors,
+visible later Fork pushes, and overlap with the Star microburst cohort.
+
+Low Issue volume, old unanswered Issues, passive Forks, and engagement ratios are context only. A
+qualifying family requires at least 80% coverage for a stream with eight or more events, a
+concentrated Issue or Fork campaign, and meaningful account overlap with the Star microburst cohort.
+Issue qualification additionally requires a multi-author exact-title group. Fork qualification
+additionally requires known push timestamps and a high no-visible-later-push rate. One qualifying
+campaign yields one moderate family; both yield one strong family.
+
 ## Alternative explanations
 
 GitHub releases are checked by the engine. Launches, media coverage, community discussions,
@@ -51,6 +64,6 @@ audience size.
 
 ## Deferred evidence
 
-Methodology `0.2` does not collect full multi-page account graphs, Issue-account clusters, Fork
-activity after creation, Star removals, historical snapshots, or paid-service transaction evidence.
+Methodology `0.3` does not collect full multi-page account graphs, Issue comments or semantic text,
+Fork commit authorship, Star removals, historical snapshots, or paid-service transaction evidence.
 Do not imply those checks ran.

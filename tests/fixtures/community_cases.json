@@ -1,0 +1,85 @@
+{
+  "coordinated_issues": {
+    "calibration_role": "training",
+    "declared_issues": 10,
+    "collected_issues": 10,
+    "issue_timing": "clustered",
+    "duplicate_issues": 6,
+    "issue_star_overlap": 8,
+    "declared_forks": 0,
+    "collected_forks": 0,
+    "expected_strength": "moderate"
+  },
+  "organic_issues": {
+    "calibration_role": "training-control",
+    "declared_issues": 10,
+    "collected_issues": 10,
+    "issue_timing": "spread",
+    "duplicate_issues": 0,
+    "issue_star_overlap": 8,
+    "declared_forks": 0,
+    "collected_forks": 0,
+    "expected_strength": "none"
+  },
+  "passive_forks_no_overlap": {
+    "calibration_role": "training-control",
+    "declared_issues": 0,
+    "collected_issues": 0,
+    "declared_forks": 10,
+    "collected_forks": 10,
+    "fork_timing": "clustered",
+    "fork_star_overlap": 0,
+    "passive_forks": 10,
+    "expected_strength": "none"
+  },
+  "coordinated_forks": {
+    "calibration_role": "training",
+    "declared_issues": 0,
+    "collected_issues": 0,
+    "declared_forks": 10,
+    "collected_forks": 10,
+    "fork_timing": "clustered",
+    "fork_star_overlap": 8,
+    "passive_forks": 9,
+    "expected_strength": "moderate"
+  },
+  "low_participation": {
+    "calibration_role": "training-control",
+    "declared_issues": 2,
+    "collected_issues": 2,
+    "issue_timing": "clustered",
+    "duplicate_issues": 2,
+    "issue_star_overlap": 2,
+    "declared_forks": 1,
+    "collected_forks": 1,
+    "fork_timing": "clustered",
+    "fork_star_overlap": 1,
+    "passive_forks": 1,
+    "expected_strength": "none"
+  },
+  "missing_coverage": {
+    "calibration_role": "training-control",
+    "declared_issues": 20,
+    "collected_issues": 10,
+    "issue_timing": "clustered",
+    "duplicate_issues": 6,
+    "issue_star_overlap": 8,
+    "declared_forks": 0,
+    "collected_forks": 0,
+    "expected_strength": "insufficient"
+  },
+  "holdout": {
+    "calibration_role": "holdout",
+    "declared_issues": 9,
+    "collected_issues": 9,
+    "issue_timing": "clustered",
+    "duplicate_issues": 5,
+    "issue_star_overlap": 7,
+    "declared_forks": 9,
+    "collected_forks": 9,
+    "fork_timing": "clustered",
+    "fork_star_overlap": 7,
+    "passive_forks": 8,
+    "expected_strength": "strong"
+  }
+}

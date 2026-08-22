@@ -49,6 +49,30 @@ def test_report_redacts_network_account_and_repository_identities(
             }
         },
     }
+    synthetic_raw["issue_pages"] = {
+        "1": [
+            {
+                "id": 1,
+                "number": 1,
+                "created_at": "2026-01-16T00:01:00Z",
+                "state": "open",
+                "comments": 0,
+                "author": {"login": "issue-account-identity", "type": "User"},
+                "title_fingerprint": "private-fingerprint-value",
+            }
+        ]
+    }
+    synthetic_raw["fork_pages"] = {
+        "1": [
+            {
+                "id": 2,
+                "created_at": "2026-01-16T00:02:00Z",
+                "pushed_at": "2026-01-15T00:00:00Z",
+                "owner": {"login": "fork-account-identity", "type": "User"},
+            }
+        ]
+    }
+    synthetic_raw["collection"]["max_community_pages"] = 100
 
     paths = write_artifacts(synthetic_raw, tmp_path)
     report = paths["report"].read_text(encoding="utf-8")
@@ -56,7 +80,12 @@ def test_report_redacts_network_account_and_repository_identities(
 
     assert "sensitive-account" not in report
     assert "sensitive/other-repository" not in report
+    assert "issue-account-identity" not in report
+    assert "fork-account-identity" not in report
+    assert "private-fingerprint-value" not in report
     assert "sensitive/other-repository" in analysis
+    assert "issue-account-identity" not in analysis
+    assert "fork-account-identity" not in analysis
 
 
 def test_cli_analyzes_saved_fixture(tmp_path: Path, synthetic_raw: dict) -> None:

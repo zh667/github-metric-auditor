@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 from github_metric_auditor.github import (
     RateLimitError,
+    _minimal_fork,
+    _minimal_issue,
     _minimal_profile,
     _minimal_star_event,
     _planned_pages,
@@ -99,6 +101,47 @@ def test_minimal_star_event_discards_repository_metadata() -> None:
     }
 
 
+def test_minimal_issue_discards_title_body_and_profile_text() -> None:
+    issue = _minimal_issue(
+        {
+            "id": 1,
+            "number": 2,
+            "title": "Private-looking reproduction details",
+            "body": "Do not retain this body",
+            "created_at": "2026-01-01T00:00:00Z",
+            "state": "open",
+            "comments": 0,
+            "user": {"login": "reporter", "type": "User", "bio": "discarded"},
+        }
+    )
+
+    serialized = json.dumps(issue)
+    assert "Private-looking" not in serialized
+    assert "Do not retain" not in serialized
+    assert "discarded" not in serialized
+    assert issue["author"] == {"login": "reporter", "type": "User"}
+    assert len(issue["title_fingerprint"]) == 64
+    assert issue["body_characters"] == 23
+
+
+def test_minimal_fork_discards_urls_and_owner_profile_fields() -> None:
+    fork = _minimal_fork(
+        {
+            "id": 1,
+            "html_url": "https://example.invalid/discarded",
+            "created_at": "2026-01-01T00:00:00Z",
+            "pushed_at": "2026-01-02T00:00:00Z",
+            "owner": {"login": "forker", "type": "User", "email": "discarded@example.test"},
+            "size": 10,
+        }
+    )
+
+    serialized = json.dumps(fork)
+    assert "example.invalid" not in serialized
+    assert "discarded@example.test" not in serialized
+    assert fork["owner"] == {"login": "forker", "type": "User"}
+
+
 class FakeClient:
     authenticated = True
 
@@ -121,13 +164,48 @@ class FakeClient:
                 "subscribers_count": 1,
             }, {}
         if endpoint.endswith("/issues"):
-            return [], {
-                "Link": '<https://api.github.com/repositories/99/issues?page=3>; rel="last"'
-            }
+            if (params or {}).get("per_page") == 1:
+                return [], {
+                    "Link": '<https://api.github.com/repositories/99/issues?page=3>; rel="last"'
+                }
+            assert (params or {}).get("state") == "all"
+            assert (params or {}).get("sort") == "created"
+            assert (params or {}).get("direction") == "asc"
+            assert (params or {}).get("per_page") == 100
+            if (params or {}).get("page") != 1:
+                return [], {}
+            return [
+                {
+                    "id": 1,
+                    "number": 1,
+                    "title": "Sanitized issue",
+                    "body": "Sanitized body",
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "state": "open",
+                    "comments": 0,
+                    "user": {"login": "reporter", "type": "User"},
+                },
+                {
+                    "id": 2,
+                    "number": 2,
+                    "title": "Pull request excluded",
+                    "pull_request": {"url": "https://api.github.com/pulls/2"},
+                },
+            ], {}
         if endpoint.endswith("/pulls"):
             return [], {"Link": '<https://api.github.com/repositories/99/pulls?page=1>; rel="last"'}
         if endpoint.endswith("/contributors"):
             return [{"login": "contributor"}], {}
+        if endpoint.endswith("/forks"):
+            assert (params or {}).get("sort") == "oldest"
+            return [
+                {
+                    "id": 3,
+                    "created_at": "2026-01-01T00:00:00Z",
+                    "pushed_at": "2026-01-01T00:00:00Z",
+                    "owner": {"login": "forker", "type": "User"},
+                }
+            ], {}
         if endpoint.endswith("/releases"):
             return [], {}
         if endpoint.endswith("/stargazers"):
@@ -168,6 +246,8 @@ class FakeNetworkClient:
                 "subscribers_count": 1,
             }, {}
         if endpoint.endswith(("/issues", "/pulls", "/contributors", "/releases")):
+            return [], {}
+        if endpoint.endswith("/forks"):
             return [], {}
         if endpoint.endswith("/stargazers"):
             assert accept == "application/vnd.github.star+json"
@@ -224,7 +304,12 @@ def test_collection_writes_resumable_sanitized_checkpoint(tmp_path: Path) -> Non
     }
     serialized = json.dumps(raw).lower()
     assert "authorization" not in serialized
-    assert "token" not in serialized
+    assert "bearer " not in serialized
+    assert "gho_" not in serialized
+    assert "sanitized issue" not in serialized
+    assert "sanitized body" not in serialized
+    assert len(raw["issue_pages"]["1"]) == 1
+    assert len(raw["fork_pages"]["1"]) == 1
 
 
 def test_resume_rejects_changed_collection_options(tmp_path: Path) -> None:

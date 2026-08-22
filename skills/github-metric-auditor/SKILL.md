@@ -21,7 +21,8 @@ research when web access is available.
 
 Read [methodology.md](references/methodology.md) and
 [privacy-and-language.md](references/privacy-and-language.md) before interpreting results. Read
-[network-methodology.md](references/network-methodology.md) when a network cohort was collected.
+[network-methodology.md](references/network-methodology.md) when a network cohort was collected, and
+[community-methodology.md](references/community-methodology.md) when Issue/Fork pages were collected.
 Read
 [github-api-notes.md](references/github-api-notes.md) when collection fails or rate limits matter.
 Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
@@ -32,7 +33,7 @@ Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
 1. Validate that the target is one public repository expressed as `owner/repo` or an HTTPS
    `github.com/owner/repo` URL.
 2. Use `standard` depth by default. Use `triage` only for a fast initial pass or tight rate limits;
-   it skips profile and network sampling and cannot support those evidence families.
+   it skips profile and network sampling but still collects bounded Issue/Fork pages.
 3. Pick an artifact directory outside the Skill folder. Do not overwrite a completed audit unless
    the user explicitly wants a rerun.
 4. Run the engine from this Skill directory:
@@ -45,7 +46,7 @@ Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
    and has no third-party runtime dependency.
 5. If collection stops at a GitHub rate limit, preserve `raw.partial.json`, report the reset time if
    provided, and rerun the same command later. It resumes completed pages, profiles, and account
-   histories.
+   histories and Issue/Fork pages.
 6. Inspect `manifest.json`, `analysis.json`, and `report.md`. Lead with coverage and omitted signals
    before discussing the evidence level.
 7. If burst days exist and browsing is available, search the repository name plus each burst date
@@ -71,9 +72,10 @@ python scripts/ghma.py analyze path/to/raw.json --output-dir audit-output/reanal
 ```
 
 Use `--restart` only to discard a partial checkpoint or overwrite completed artifacts. Use
-`--seed`, `--profile-sample`, `--network-sample`, and `--max-star-pages` only when the user needs an
-explicitly bounded or repeatable variant; report every override. `--network-sample` is the requested
-size of each target/control cohort, not their combined size.
+`--seed`, `--profile-sample`, `--network-sample`, `--max-star-pages`, and
+`--max-community-pages` only when the user needs an explicitly bounded or repeatable variant;
+report every override. `--network-sample` is the requested size of each target/control cohort, not
+their combined size. `--max-community-pages` independently caps both Issue and Fork page plans.
 
 ## Interpretation contract
 

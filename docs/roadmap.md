@@ -22,10 +22,11 @@
 
 ## Milestone 3 — Issue and Fork consistency
 
-- account and timing clusters for issues;
-- duplicated or abandoned issue patterns;
-- fork creation bursts and post-fork activity;
-- overlap with suspicious star groups.
+- [x] deterministic, bounded Issue and Fork page collection;
+- [x] privacy-minimized Issue timing and exact-duplicate descriptors;
+- [x] Fork creation concentration and visible later-push context;
+- [x] overlap with the Star microburst cohort;
+- [x] per-stream coverage, calibrated controls, and a holdout fixture.
 
 ## Milestone 4 — Comparison and monitoring
 

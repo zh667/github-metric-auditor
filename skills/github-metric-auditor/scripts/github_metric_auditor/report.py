@@ -37,6 +37,7 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     timing = analysis["timing"]
     profiles = analysis["profiles"]
     network = analysis["network"]
+    community_consistency = analysis["community_consistency"]
     evidence = analysis["evidence"]
 
     lines = [
@@ -222,6 +223,7 @@ def render_markdown(analysis: dict[str, Any]) -> str:
                 "|---:|---:|---:|---:|---:|---:|---:|---|",
             ]
         )
+
         for rank, row in enumerate(network_rows, start=1):
             lines.append(
                 f"| {rank} | {row['microburst_accounts']} "
@@ -240,6 +242,58 @@ def render_markdown(analysis: dict[str, Any]) -> str:
             ]
         )
 
+    community_coverage = community_consistency["coverage"]
+    issue_observation = community_consistency["issues"]
+    fork_observation = community_consistency["forks"]
+    cross_cohort = community_consistency["cross_cohort"]
+    lines.extend(
+        [
+            "## Observation — Issue and Fork consistency",
+            "",
+            f"Method: `{community_consistency['method']}`. Signal: "
+            f"**{community_consistency['strength']}**. {community_consistency['reason']}",
+            "",
+            "| Stream | Declared | Collected | Coverage | Unique accounts | Densest 24h |",
+            "|---|---:|---:|---:|---:|---:|",
+            f"| Issues | {community_coverage['issues']['declared']} | "
+            f"{community_coverage['issues']['collected']} | "
+            f"{_percent(community_coverage['issues']['rate'])} | "
+            f"{issue_observation['unique_authors']} | "
+            f"{issue_observation['densest_24h']['count']} |",
+            f"| Forks | {community_coverage['forks']['declared']} | "
+            f"{community_coverage['forks']['collected']} | "
+            f"{_percent(community_coverage['forks']['rate'])} | "
+            f"{fork_observation['unique_owners']} | "
+            f"{fork_observation['densest_24h']['count']} |",
+            "",
+            "| Privacy-safe descriptor | Value |",
+            "|---|---:|",
+            f"| Normalized exact duplicate-title groups | "
+            f"{issue_observation['exact_duplicate_groups']} |",
+            f"| Issues in duplicate groups | {issue_observation['duplicate_issue_count']} |",
+            f"| Open Issues with zero responses after 30 days | "
+            f"{issue_observation['old_open_zero_response_30d']['count']} "
+            f"({_percent(issue_observation['old_open_zero_response_30d']['rate'])}) |",
+            f"| Forks with a visible later push | "
+            f"{fork_observation['visible_later_push']['count']} / "
+            f"{fork_observation['push_timestamp_known']} "
+            f"({_percent(fork_observation['visible_later_push']['rate'])}) |",
+            "",
+            "| Cross-cohort overlap | Accounts | Share of Issue/Fork cohort |",
+            "|---|---:|---:|",
+            f"| Issue authors also in Star microburst | "
+            f"{cross_cohort['issue_author_overlap']['count']} | "
+            f"{_percent(cross_cohort['issue_author_overlap']['share_of_community'])} |",
+            f"| Fork owners also in Star microburst | "
+            f"{cross_cohort['fork_owner_overlap']['count']} | "
+            f"{_percent(cross_cohort['fork_owner_overlap']['share_of_community'])} |",
+            "",
+            "Low participation, unanswered Issues, and Forks without later pushes are descriptive "
+            "only. They do not qualify without a concentrated pattern and cross-cohort overlap.",
+            "",
+        ]
+    )
+
     lines.extend(["## Inference — evidence families", ""])
     if evidence["families"]:
         lines.extend(["| Family | Strength | Reason |", "|---|---|---|"])
@@ -249,7 +303,7 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     else:
         lines.extend(
             [
-                "No evidence family crossed the provisional MVP criteria. This is not proof that "
+                "No evidence family crossed the provisional criteria. This is not proof that "
                 "all interactions are organic.",
                 "",
             ]
@@ -306,6 +360,8 @@ def render_markdown(analysis: dict[str, Any]) -> str:
             "- Higher timeline or profile coverage if the current collection is incomplete.",
             "- Broader account-history coverage or an independent population baseline that "
             "confirms or weakens the observed network contrast.",
+            "- Higher Issue/Fork page coverage or evidence that concentrated community events "
+            "came from a documented campaign, migration, classroom, or launch.",
             "",
             "## Attribution boundary",
             "",

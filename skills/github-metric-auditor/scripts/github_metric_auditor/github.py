@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -7,6 +8,7 @@ import re
 import shutil
 import subprocess
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -226,6 +228,7 @@ def _initial_raw(
     depth: str,
     profile_sample_size: int,
     network_sample_size: int,
+    max_community_pages: int,
     seed: int,
     max_star_pages: int,
     authenticated: bool,
@@ -239,6 +242,8 @@ def _initial_raw(
         "community": {},
         "releases": [],
         "star_pages": {},
+        "issue_pages": {},
+        "fork_pages": {},
         "profile_sample": {"selection": [], "results": {}},
         "network_sample": {"selection": [], "results": {}},
         "collection": {
@@ -250,6 +255,14 @@ def _initial_raw(
             "profile_sample_target": profile_sample_size,
             "network_sample_target": network_sample_size,
             "network_history_page_size": 100,
+            "max_community_pages": max_community_pages,
+            "community_page_size": 100,
+            "total_issue_pages": None,
+            "planned_issue_pages": [],
+            "completed_issue_pages": [],
+            "total_fork_pages": None,
+            "planned_fork_pages": [],
+            "completed_fork_pages": [],
             "sample_seed": seed,
             "max_star_pages": max_star_pages,
             "star_page_size": 100,
@@ -300,12 +313,62 @@ def _minimal_star_event(value: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def _title_descriptor(value: str | None) -> dict[str, Any]:
+    title = str(value or "")
+    normalized = unicodedata.normalize("NFKC", title).casefold()
+    normalized = " ".join(re.sub(r"[^\w]+", " ", normalized).split())
+    return {
+        "title_fingerprint": hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
+        "title_characters": len(title),
+        "title_tokens": len(normalized.split()),
+    }
+
+
+def _minimal_issue(value: dict[str, Any]) -> dict[str, Any]:
+    user = value.get("user") if isinstance(value.get("user"), dict) else {}
+    body = value.get("body")
+    return {
+        "id": value.get("id"),
+        "number": value.get("number"),
+        "created_at": value.get("created_at"),
+        "updated_at": value.get("updated_at"),
+        "closed_at": value.get("closed_at"),
+        "state": value.get("state"),
+        "comments": value.get("comments"),
+        "locked": bool(value.get("locked")),
+        "author": {"login": user.get("login"), "type": user.get("type")},
+        "author_association": value.get("author_association"),
+        "has_body": bool(str(body or "").strip()),
+        "body_characters": len(str(body or "")),
+        **_title_descriptor(value.get("title")),
+    }
+
+
+def _minimal_fork(value: dict[str, Any]) -> dict[str, Any]:
+    owner = value.get("owner") if isinstance(value.get("owner"), dict) else {}
+    return {
+        "id": value.get("id"),
+        "created_at": value.get("created_at"),
+        "updated_at": value.get("updated_at"),
+        "pushed_at": value.get("pushed_at"),
+        "owner": {"login": owner.get("login"), "type": owner.get("type")},
+        "size": value.get("size"),
+        "default_branch": value.get("default_branch"),
+        "stargazers_count": value.get("stargazers_count"),
+        "forks_count": value.get("forks_count"),
+        "open_issues_count": value.get("open_issues_count"),
+        "archived": bool(value.get("archived")),
+        "disabled": bool(value.get("disabled")),
+    }
+
+
 def _validate_checkpoint_options(
     raw: dict[str, Any],
     *,
     depth: str,
     profile_sample_size: int,
     network_sample_size: int,
+    max_community_pages: int,
     seed: int,
     max_star_pages: int,
 ) -> None:
@@ -315,6 +378,8 @@ def _validate_checkpoint_options(
         "profile_sample_target": profile_sample_size,
         "network_sample_target": network_sample_size,
         "network_history_page_size": 100,
+        "max_community_pages": max_community_pages,
+        "community_page_size": 100,
         "sample_seed": seed,
         "max_star_pages": max_star_pages,
     }
@@ -336,6 +401,7 @@ def collect_raw(
     seed: int | None,
     max_star_pages: int,
     network_sample_size: int = 0,
+    max_community_pages: int = 100,
     restart: bool = False,
     client: GitHubClient | None = None,
 ) -> tuple[dict[str, Any], Path]:
@@ -359,6 +425,7 @@ def collect_raw(
             depth=depth,
             profile_sample_size=profile_sample_size,
             network_sample_size=network_sample_size,
+            max_community_pages=max_community_pages,
             seed=actual_seed,
             max_star_pages=max_star_pages,
         )
@@ -369,6 +436,7 @@ def collect_raw(
             depth,
             profile_sample_size,
             network_sample_size,
+            max_community_pages,
             actual_seed,
             max_star_pages,
             github.authenticated,
@@ -401,6 +469,56 @@ def collect_raw(
             "contributors_total": contributors_total,
             "issue_endpoint_includes_pull_requests": True,
         }
+        _checkpoint(partial_path, raw)
+
+    if raw["collection"].get("total_issue_pages") is None:
+        issue_like_total = int(raw["community"].get("issues_total") or 0) + int(
+            raw["community"].get("pulls_total") or 0
+        )
+        total_issue_pages = math.ceil(issue_like_total / 100)
+        total_fork_pages = math.ceil(int(raw["repository"].get("forks_count") or 0) / 100)
+        raw["collection"]["total_issue_pages"] = total_issue_pages
+        raw["collection"]["planned_issue_pages"] = _planned_pages(
+            total_issue_pages, max_community_pages
+        )
+        raw["collection"]["total_fork_pages"] = total_fork_pages
+        raw["collection"]["planned_fork_pages"] = _planned_pages(
+            total_fork_pages, max_community_pages
+        )
+        _checkpoint(partial_path, raw)
+
+    for page in raw["collection"].get("planned_issue_pages", []):
+        page_key = str(page)
+        if page_key in raw["issue_pages"]:
+            continue
+        data, _ = github.get_json(
+            f"{repository_path}/issues",
+            {"state": "all", "sort": "created", "direction": "asc", "per_page": 100, "page": page},
+        )
+        raw["issue_pages"][page_key] = [
+            _minimal_issue(item)
+            for item in data
+            if isinstance(item, dict) and "pull_request" not in item
+        ]
+        raw["collection"]["completed_issue_pages"] = sorted(
+            int(value) for value in raw["issue_pages"]
+        )
+        _checkpoint(partial_path, raw)
+
+    for page in raw["collection"].get("planned_fork_pages", []):
+        page_key = str(page)
+        if page_key in raw["fork_pages"]:
+            continue
+        data, _ = github.get_json(
+            f"{repository_path}/forks",
+            {"sort": "oldest", "per_page": 100, "page": page},
+        )
+        raw["fork_pages"][page_key] = [
+            _minimal_fork(item) for item in data if isinstance(item, dict)
+        ]
+        raw["collection"]["completed_fork_pages"] = sorted(
+            int(value) for value in raw["fork_pages"]
+        )
         _checkpoint(partial_path, raw)
 
     if not raw["releases"]:
