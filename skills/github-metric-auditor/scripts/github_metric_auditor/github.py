@@ -278,21 +278,34 @@ def _minimal_repository(value: dict[str, Any]) -> dict[str, Any]:
 
 
 def _minimal_profile(value: dict[str, Any]) -> dict[str, Any]:
-    fields = (
-        "login",
-        "type",
-        "created_at",
-        "updated_at",
-        "public_repos",
-        "public_gists",
-        "followers",
-        "following",
-        "bio",
-        "name",
-        "blog",
-        "location",
-    )
-    return {field: value.get(field) for field in fields}
+    fields = ("created_at", "public_repos", "public_gists", "followers", "following")
+    profile = {field: value.get(field) for field in fields}
+    profile["has_bio"] = bool(str(value.get("bio") or "").strip())
+    return profile
+
+
+def _validate_checkpoint_options(
+    raw: dict[str, Any],
+    *,
+    depth: str,
+    profile_sample_size: int,
+    seed: int,
+    max_star_pages: int,
+) -> None:
+    collection = raw.get("collection", {})
+    requested = {
+        "depth": depth,
+        "profile_sample_target": profile_sample_size,
+        "sample_seed": seed,
+        "max_star_pages": max_star_pages,
+    }
+    changed = [key for key, value in requested.items() if collection.get(key) != value]
+    if changed:
+        options = ", ".join(changed)
+        raise ValueError(
+            f"Existing checkpoint uses different {options}; rerun the original command or use "
+            "--restart"
+        )
 
 
 def collect_raw(
@@ -321,6 +334,13 @@ def collect_raw(
             raise ValueError("Existing checkpoint belongs to a different repository")
         if raw.get("schema_version") != RAW_SCHEMA_VERSION:
             raise ValueError("Existing checkpoint uses an unsupported raw schema version")
+        _validate_checkpoint_options(
+            raw,
+            depth=depth,
+            profile_sample_size=profile_sample_size,
+            seed=actual_seed,
+            max_star_pages=max_star_pages,
+        )
     else:
         raw = _initial_raw(
             owner,

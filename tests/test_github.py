@@ -5,7 +5,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from github_metric_auditor.github import _planned_pages, collect_raw, parse_repository
+from github_metric_auditor.github import (
+    _minimal_profile,
+    _planned_pages,
+    collect_raw,
+    parse_repository,
+)
 
 
 @pytest.mark.parametrize(
@@ -44,6 +49,32 @@ def test_planned_pages_are_bounded_and_span_the_timeline() -> None:
     assert pages[-1] == 101
     assert len(pages) == 10
     assert pages == sorted(set(pages))
+
+
+def test_minimal_profile_discards_unneeded_text() -> None:
+    profile = _minimal_profile(
+        {
+            "login": "person",
+            "name": "Personal name",
+            "bio": "Personal biography",
+            "location": "Personal location",
+            "blog": "https://example.test",
+            "created_at": "2020-01-01T00:00:00Z",
+            "public_repos": 1,
+            "public_gists": 2,
+            "followers": 3,
+            "following": 4,
+        }
+    )
+
+    assert profile == {
+        "created_at": "2020-01-01T00:00:00Z",
+        "public_repos": 1,
+        "public_gists": 2,
+        "followers": 3,
+        "following": 4,
+        "has_bio": True,
+    }
 
 
 class FakeClient:
@@ -110,3 +141,26 @@ def test_collection_writes_resumable_sanitized_checkpoint(tmp_path: Path) -> Non
     serialized = json.dumps(raw).lower()
     assert "authorization" not in serialized
     assert "token" not in serialized
+
+
+def test_resume_rejects_changed_collection_options(tmp_path: Path) -> None:
+    collect_raw(
+        "owner/repo",
+        tmp_path,
+        depth="triage",
+        profile_sample_size=0,
+        seed=7,
+        max_star_pages=10,
+        client=FakeClient(),
+    )
+
+    with pytest.raises(ValueError, match="different max_star_pages"):
+        collect_raw(
+            "owner/repo",
+            tmp_path,
+            depth="triage",
+            profile_sample_size=0,
+            seed=7,
+            max_star_pages=20,
+            client=FakeClient(),
+        )

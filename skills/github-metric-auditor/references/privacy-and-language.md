@@ -7,8 +7,8 @@
 - Markdown reports and ordinary chat answers use aggregates, not lists of suspected users.
 - Do not upload artifacts, create gists, post Issues, or comment on target repositories unless the
   user separately requests that specific action after reviewing the content.
-- Never persist access tokens, authorization headers, cookies, email addresses, or private account
-  fields.
+- Store only the profile fields required for aggregates. Never persist access tokens, authorization
+  headers, cookies, email addresses, profile text, names, locations, or private account fields.
 
 ## Calibrated wording
 

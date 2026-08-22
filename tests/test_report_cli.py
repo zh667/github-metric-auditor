@@ -44,3 +44,13 @@ def test_cli_refuses_accidental_overwrite(tmp_path: Path, synthetic_raw: dict) -
     result = main(["analyze", str(source), "--output-dir", str(output)])
 
     assert result == 1
+
+
+def test_cli_refuses_in_place_reanalysis_without_restart(
+    tmp_path: Path, synthetic_raw: dict
+) -> None:
+    write_artifacts(synthetic_raw, tmp_path)
+
+    result = main(["analyze", str(tmp_path / "raw.json")])
+
+    assert result == 1

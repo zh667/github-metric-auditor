@@ -267,7 +267,7 @@ def summarize_profiles(rows: list[dict[str, Any]]) -> dict[str, Any]:
         followers = int(profile.get("followers") or 0)
         following = int(profile.get("following") or 0)
         gists = int(profile.get("public_gists") or 0)
-        has_bio = bool(str(profile.get("bio") or "").strip())
+        has_bio = bool(profile.get("has_bio", bool(str(profile.get("bio") or "").strip())))
         zero_repos += int(repos == 0)
         zero_followers += int(followers == 0)
         zero_following += int(following == 0)

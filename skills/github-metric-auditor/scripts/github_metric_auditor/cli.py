@@ -70,9 +70,15 @@ def _validate_non_negative(name: str, value: int) -> None:
         raise ValueError(f"{name} must be zero or greater")
 
 
-def _refuse_completed_output(output_dir: Path, restart: bool) -> None:
-    completed = [output_dir / name for name in ("raw.json", "analysis.json", "report.md")]
-    if not restart and any(path.exists() for path in completed):
+def _refuse_completed_output(
+    output_dir: Path, restart: bool, ignored: set[Path] | None = None
+) -> None:
+    ignored = {path.resolve() for path in (ignored or set())}
+    completed = [
+        output_dir / name for name in ("raw.json", "analysis.json", "report.md", "manifest.json")
+    ]
+    existing = [path for path in completed if path.exists() and path.resolve() not in ignored]
+    if not restart and existing:
         raise ValueError(
             f"Completed artifacts already exist in {output_dir}; use --restart to overwrite"
         )
@@ -121,7 +127,7 @@ def _run_analyze(args: argparse.Namespace) -> int:
         raise ValueError("Raw artifact does not identify a repository")
 
     output_dir = args.output_dir or source.parent
-    _refuse_completed_output(output_dir, args.restart or source == output_dir / "raw.json")
+    _refuse_completed_output(output_dir, args.restart, ignored={source})
     paths = write_artifacts(raw, output_dir)
     _print_artifacts(paths)
     return 0

@@ -6,8 +6,9 @@ All JSON files are UTF-8 and use explicit `schema_version`, `software_version`, 
 ## raw.json
 
 Contains sanitized repository metadata, community counts, GitHub releases, timestamped Stargazer
-pages, deterministic profile selection/results, collection options, progress, and collection errors.
-It may contain public GitHub usernames. It never contains a token or request authorization header.
+pages, minimal numeric/boolean profile observations, collection options, progress, and collection
+errors. It may contain public GitHub usernames. It never contains profile text, a token, or a request
+authorization header.
 
 `raw.partial.json` has the same evolving structure and is safe to resume. A successful artifact write
 renames the evidence into `raw.json` and removes the partial file.
