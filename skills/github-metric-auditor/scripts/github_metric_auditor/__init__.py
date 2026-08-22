@@ -1,0 +1,13 @@
+"""GitHub Metric Auditor deterministic analysis engine."""
+
+SOFTWARE_VERSION = "0.1.0"
+METHODOLOGY_VERSION = "0.1"
+RAW_SCHEMA_VERSION = "1.0"
+ANALYSIS_SCHEMA_VERSION = "1.0"
+
+__all__ = [
+    "ANALYSIS_SCHEMA_VERSION",
+    "METHODOLOGY_VERSION",
+    "RAW_SCHEMA_VERSION",
+    "SOFTWARE_VERSION",
+]

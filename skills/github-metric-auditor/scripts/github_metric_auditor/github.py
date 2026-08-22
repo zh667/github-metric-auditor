@@ -1,0 +1,461 @@
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, quote, urlencode, urlparse
+from urllib.request import Request, urlopen
+
+from . import METHODOLOGY_VERSION, RAW_SCHEMA_VERSION, SOFTWARE_VERSION
+from .analysis import detect_bursts, flatten_stargazers, select_profile_sample
+from .utils import read_json, stable_seed, utc_now, write_json_atomic
+
+GITHUB_API = "https://api.github.com"
+GITHUB_API_VERSION = "2022-11-28"
+REPOSITORY_PART = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
+
+
+class APIError(RuntimeError):
+    def __init__(self, status: int | None, endpoint: str, message: str) -> None:
+        super().__init__(f"GitHub API error for {endpoint}: {message} (status={status})")
+        self.status = status
+        self.endpoint = endpoint
+
+
+class RateLimitError(APIError):
+    def __init__(self, endpoint: str, reset_at: str | None, message: str) -> None:
+        super().__init__(429, endpoint, message)
+        self.reset_at = reset_at
+
+
+def parse_repository(value: str) -> tuple[str, str]:
+    candidate = value.strip()
+    if candidate.startswith("https://"):
+        parsed = urlparse(candidate)
+        if parsed.scheme != "https" or parsed.hostname not in {"github.com", "www.github.com"}:
+            raise ValueError("Only HTTPS github.com repository URLs are accepted")
+        if parsed.query or parsed.fragment or parsed.username or parsed.password or parsed.port:
+            raise ValueError(
+                "Repository URL must not contain credentials, ports, query, or fragment"
+            )
+        parts = [part for part in parsed.path.split("/") if part]
+    elif "://" not in candidate:
+        parts = [part for part in candidate.split("/") if part]
+    else:
+        raise ValueError("Repository must be owner/repo or an HTTPS github.com URL")
+
+    if len(parts) != 2:
+        raise ValueError("Repository must contain exactly owner and repository name")
+    owner, repo = parts
+    if repo.endswith(".git"):
+        repo = repo[:-4]
+    if not REPOSITORY_PART.fullmatch(owner) or not REPOSITORY_PART.fullmatch(repo):
+        raise ValueError("Repository owner or name contains unsupported characters")
+    return owner, repo
+
+
+def _safe_message(body: bytes, fallback: str) -> str:
+    try:
+        value = json.loads(body.decode("utf-8", errors="replace"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return fallback
+    if isinstance(value, dict) and isinstance(value.get("message"), str):
+        return value["message"][:300]
+    return fallback
+
+
+def _reset_at(headers: Any) -> str | None:
+    raw = headers.get("X-RateLimit-Reset") if headers else None
+    if not raw:
+        return None
+    try:
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(raw)))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def resolve_token() -> str | None:
+    for name in ("GITHUB_TOKEN", "GH_TOKEN"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value
+
+    if not shutil.which("gh"):
+        return None
+    creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        result = subprocess.run(
+            ["gh", "auth", "token"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            shell=False,
+            creationflags=creation_flags,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    token = result.stdout.strip()
+    return token if result.returncode == 0 and token else None
+
+
+class GitHubClient:
+    def __init__(self, token: str | None = None, timeout: int = 20) -> None:
+        self._token = token if token is not None else resolve_token()
+        self.timeout = timeout
+        self.authenticated = bool(self._token)
+
+    def get_json(
+        self,
+        endpoint: str,
+        params: dict[str, Any] | None = None,
+        accept: str = "application/vnd.github+json",
+    ) -> tuple[Any, dict[str, str]]:
+        if "://" in endpoint or not endpoint.startswith("/"):
+            raise ValueError("GitHub API endpoint must be an absolute API path")
+        query = urlencode(params or {}, doseq=True)
+        url = f"{GITHUB_API}{endpoint}"
+        if query:
+            url = f"{url}?{query}"
+
+        headers = {
+            "Accept": accept,
+            "X-GitHub-Api-Version": GITHUB_API_VERSION,
+            "User-Agent": f"github-metric-auditor/{SOFTWARE_VERSION}",
+        }
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+
+        for attempt in range(3):
+            request = Request(url, headers=headers, method="GET")
+            try:
+                with urlopen(request, timeout=self.timeout) as response:
+                    body = response.read()
+                    response_headers = {key: value for key, value in response.headers.items()}
+                    return json.loads(body.decode("utf-8")), response_headers
+            except HTTPError as error:
+                body = error.read()
+                remaining = error.headers.get("X-RateLimit-Remaining")
+                if error.code == 429 or (error.code == 403 and remaining == "0"):
+                    raise RateLimitError(
+                        endpoint,
+                        _reset_at(error.headers),
+                        _safe_message(body, "rate limit reached"),
+                    ) from None
+                if error.code >= 500 and attempt < 2:
+                    time.sleep(0.5 * (2**attempt))
+                    continue
+                raise APIError(
+                    error.code,
+                    endpoint,
+                    _safe_message(body, error.reason or "request failed"),
+                ) from None
+            except URLError as error:
+                if attempt < 2:
+                    time.sleep(0.5 * (2**attempt))
+                    continue
+                raise APIError(None, endpoint, f"network request failed: {error.reason}") from None
+            except (TimeoutError, json.JSONDecodeError) as error:
+                if attempt < 2:
+                    time.sleep(0.5 * (2**attempt))
+                    continue
+                raise APIError(None, endpoint, f"invalid or timed-out response: {error}") from None
+        raise APIError(None, endpoint, "request failed after retries")
+
+
+def _last_page(link_header: str | None) -> int | None:
+    if not link_header:
+        return None
+    for part in link_header.split(","):
+        if 'rel="last"' not in part:
+            continue
+        match = re.search(r"<([^>]+)>", part)
+        if not match:
+            continue
+        values = parse_qs(urlparse(match.group(1)).query).get("page")
+        if values:
+            try:
+                return int(values[0])
+            except ValueError:
+                return None
+    return None
+
+
+def _endpoint_count(
+    client: GitHubClient, endpoint: str, params: dict[str, Any] | None = None
+) -> int:
+    request_params = dict(params or {})
+    request_params.update({"per_page": 1, "page": 1})
+    data, headers = client.get_json(endpoint, request_params)
+    last = _last_page(headers.get("Link"))
+    if last is not None:
+        return last
+    return len(data) if isinstance(data, list) else 0
+
+
+def _planned_pages(total_pages: int, maximum_pages: int) -> list[int]:
+    if total_pages <= 0 or maximum_pages <= 0:
+        return []
+    if total_pages <= maximum_pages:
+        return list(range(1, total_pages + 1))
+    if maximum_pages == 1:
+        return [total_pages]
+    pages = {
+        round(1 + index * (total_pages - 1) / (maximum_pages - 1)) for index in range(maximum_pages)
+    }
+    pages.update({1, total_pages})
+    return sorted(pages)
+
+
+def _checkpoint(path: Path, raw: dict[str, Any]) -> None:
+    raw["collection"]["checkpointed_at"] = utc_now()
+    write_json_atomic(path, raw)
+
+
+def _initial_raw(
+    owner: str,
+    repo: str,
+    depth: str,
+    profile_sample_size: int,
+    seed: int,
+    max_star_pages: int,
+    authenticated: bool,
+) -> dict[str, Any]:
+    return {
+        "schema_version": RAW_SCHEMA_VERSION,
+        "software_version": SOFTWARE_VERSION,
+        "methodology_version": METHODOLOGY_VERSION,
+        "repository_input": f"{owner}/{repo}",
+        "repository": {},
+        "community": {},
+        "releases": [],
+        "star_pages": {},
+        "profile_sample": {"selection": [], "results": {}},
+        "collection": {
+            "started_at": utc_now(),
+            "completed_at": None,
+            "checkpointed_at": None,
+            "depth": depth,
+            "authenticated": authenticated,
+            "profile_sample_target": profile_sample_size,
+            "sample_seed": seed,
+            "max_star_pages": max_star_pages,
+            "star_page_size": 100,
+            "total_star_pages": None,
+            "planned_star_pages": [],
+            "completed_star_pages": [],
+            "external_event_attribution": "not_checked",
+        },
+        "errors": [],
+    }
+
+
+def _minimal_repository(value: dict[str, Any]) -> dict[str, Any]:
+    fields = (
+        "id",
+        "full_name",
+        "html_url",
+        "description",
+        "created_at",
+        "updated_at",
+        "pushed_at",
+        "language",
+        "archived",
+        "fork",
+        "stargazers_count",
+        "forks_count",
+        "subscribers_count",
+        "default_branch",
+    )
+    return {field: value.get(field) for field in fields}
+
+
+def _minimal_profile(value: dict[str, Any]) -> dict[str, Any]:
+    fields = ("created_at", "public_repos", "public_gists", "followers", "following")
+    profile = {field: value.get(field) for field in fields}
+    profile["has_bio"] = bool(str(value.get("bio") or "").strip())
+    return profile
+
+
+def _validate_checkpoint_options(
+    raw: dict[str, Any],
+    *,
+    depth: str,
+    profile_sample_size: int,
+    seed: int,
+    max_star_pages: int,
+) -> None:
+    collection = raw.get("collection", {})
+    requested = {
+        "depth": depth,
+        "profile_sample_target": profile_sample_size,
+        "sample_seed": seed,
+        "max_star_pages": max_star_pages,
+    }
+    changed = [key for key, value in requested.items() if collection.get(key) != value]
+    if changed:
+        options = ", ".join(changed)
+        raise ValueError(
+            f"Existing checkpoint uses different {options}; rerun the original command or use "
+            "--restart"
+        )
+
+
+def collect_raw(
+    repository_input: str,
+    output_dir: Path,
+    *,
+    depth: str,
+    profile_sample_size: int,
+    seed: int | None,
+    max_star_pages: int,
+    restart: bool = False,
+    client: GitHubClient | None = None,
+) -> tuple[dict[str, Any], Path]:
+    owner, repo = parse_repository(repository_input)
+    full_name = f"{owner}/{repo}"
+    actual_seed = seed if seed is not None else stable_seed(full_name)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    partial_path = output_dir / "raw.partial.json"
+    if restart and partial_path.exists():
+        partial_path.unlink()
+
+    github = client or GitHubClient()
+    if partial_path.exists():
+        raw = read_json(partial_path)
+        if raw.get("repository_input", "").lower() != full_name.lower():
+            raise ValueError("Existing checkpoint belongs to a different repository")
+        if raw.get("schema_version") != RAW_SCHEMA_VERSION:
+            raise ValueError("Existing checkpoint uses an unsupported raw schema version")
+        _validate_checkpoint_options(
+            raw,
+            depth=depth,
+            profile_sample_size=profile_sample_size,
+            seed=actual_seed,
+            max_star_pages=max_star_pages,
+        )
+    else:
+        raw = _initial_raw(
+            owner,
+            repo,
+            depth,
+            profile_sample_size,
+            actual_seed,
+            max_star_pages,
+            github.authenticated,
+        )
+        _checkpoint(partial_path, raw)
+
+    owner_path = quote(owner, safe="")
+    repo_path = quote(repo, safe="")
+    repository_path = f"/repos/{owner_path}/{repo_path}"
+
+    if not raw["repository"]:
+        repository_data, _ = github.get_json(repository_path)
+        raw["repository"] = _minimal_repository(repository_data)
+        declared_stars = int(repository_data.get("stargazers_count") or 0)
+        total_pages = math.ceil(declared_stars / 100)
+        planned = _planned_pages(total_pages, max_star_pages)
+        raw["collection"]["total_star_pages"] = total_pages
+        raw["collection"]["planned_star_pages"] = planned
+        _checkpoint(partial_path, raw)
+
+    if not raw["community"]:
+        issue_like_total = _endpoint_count(github, f"{repository_path}/issues", {"state": "all"})
+        pulls_total = _endpoint_count(github, f"{repository_path}/pulls", {"state": "all"})
+        contributors_total = _endpoint_count(
+            github, f"{repository_path}/contributors", {"anon": "true"}
+        )
+        raw["community"] = {
+            "issues_total": max(0, issue_like_total - pulls_total),
+            "pulls_total": pulls_total,
+            "contributors_total": contributors_total,
+            "issue_endpoint_includes_pull_requests": True,
+        }
+        _checkpoint(partial_path, raw)
+
+    if not raw["releases"]:
+        releases, _ = github.get_json(f"{repository_path}/releases", {"per_page": 100, "page": 1})
+        raw["releases"] = [
+            {
+                "tag_name": item.get("tag_name"),
+                "name": item.get("name"),
+                "published_at": item.get("published_at"),
+                "html_url": item.get("html_url"),
+                "draft": bool(item.get("draft")),
+                "prerelease": bool(item.get("prerelease")),
+            }
+            for item in releases
+            if isinstance(item, dict)
+        ]
+        _checkpoint(partial_path, raw)
+
+    planned_pages = raw["collection"].get("planned_star_pages", [])
+    for page in planned_pages:
+        page_key = str(page)
+        if page_key in raw["star_pages"]:
+            continue
+        data, _ = github.get_json(
+            f"{repository_path}/stargazers",
+            {"per_page": 100, "page": page},
+            accept="application/vnd.github.star+json",
+        )
+        raw["star_pages"][page_key] = [
+            {
+                "login": item.get("user", {}).get("login"),
+                "type": item.get("user", {}).get("type"),
+                "starred_at": item.get("starred_at"),
+            }
+            for item in data
+            if isinstance(item, dict) and isinstance(item.get("user"), dict)
+        ]
+        raw["collection"]["completed_star_pages"] = sorted(
+            int(value) for value in raw["star_pages"]
+        )
+        _checkpoint(partial_path, raw)
+
+    if depth == "standard" and profile_sample_size > 0:
+        stargazers = flatten_stargazers(raw)
+        burst_dates = {item["date"] for item in detect_bursts(stargazers)["bursts"]}
+        if not raw["profile_sample"]["selection"]:
+            raw["profile_sample"]["selection"] = select_profile_sample(
+                stargazers, burst_dates, profile_sample_size, actual_seed
+            )
+            _checkpoint(partial_path, raw)
+
+        results = raw["profile_sample"]["results"]
+        for selection in raw["profile_sample"]["selection"]:
+            login = selection["login"]
+            if login in results:
+                continue
+            user_path = quote(login, safe="")
+            try:
+                profile, _ = github.get_json(f"/users/{user_path}")
+            except APIError as error:
+                if isinstance(error, RateLimitError):
+                    raise
+                results[login] = {
+                    **selection,
+                    "status": "unavailable" if error.status == 404 else "error",
+                    "http_status": error.status,
+                    "profile": None,
+                }
+            else:
+                results[login] = {
+                    **selection,
+                    "status": "ok",
+                    "http_status": 200,
+                    "profile": _minimal_profile(profile),
+                }
+            _checkpoint(partial_path, raw)
+
+    raw["collection"]["completed_at"] = utc_now()
+    _checkpoint(partial_path, raw)
+    return raw, partial_path
