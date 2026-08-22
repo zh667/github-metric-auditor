@@ -3,7 +3,7 @@
 All JSON files are UTF-8 and use explicit `schema_version`, `software_version`, and
 `methodology_version` fields where applicable.
 
-Methodology `0.6` writes raw and analysis schema `1.4`. The analyzer accepts older evidence that
+Methodology `0.7` writes raw and analysis schema `1.5`. The analyzer accepts older evidence that
 lacks `network_sample`, `issue_pages`, `pull_pages`, `contributor_pages`, or `fork_pages` and records
 those phases as `not_run`.
 
@@ -16,6 +16,9 @@ options, progress, and
 collection errors. It may contain public GitHub usernames, co-starred repository names, and Issue
 title fingerprints. It never contains Issue titles/bodies, profile text, a credential, or a request
 authorization header.
+
+An event-enriched raw artifact may add `external_event_evidence` schema `1.0`: exact repository,
+checked timestamp/status, and sanitized source type/publication timestamp/HTTPS URL rows only.
 
 `collection.star_timeline_availability` distinguishes available collection from GitHub's
 admin/collaborator restriction. A restricted result retains the public declared count but contains
@@ -39,6 +42,7 @@ Contains:
 - `participation_provenance`: aggregate Issue/pull-request author-source categories, merge context,
   Star-cohort overlap, contributor coverage, and contribution concentration;
 - `release_correlations`: releases up to seven days before burst candidates;
+- `external_events`: checked state and deterministic date/window correlation for submitted sources;
 - `evidence`: calibrated level and qualifying evidence families;
 - `limitations`: omitted, incomplete, and unsupported evidence.
 

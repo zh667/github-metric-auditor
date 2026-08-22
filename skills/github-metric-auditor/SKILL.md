@@ -27,6 +27,8 @@ Read [participation-methodology.md](references/participation-methodology.md) whe
 pull-request, or contributor provenance was collected.
 Read [comparison-methodology.md](references/comparison-methodology.md) before comparing repositories
 or interpreting snapshot changes.
+Read [operations-methodology.md](references/operations-methodology.md) before attaching external
+events, planning a collection, or verifying artifacts.
 Read
 [github-api-notes.md](references/github-api-notes.md) when collection fails or rate limits matter.
 Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
@@ -59,6 +61,7 @@ Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
    for releases, launch posts, Hacker News, Reddit, Product Hunt, conference talks, articles, and
    major social posts. Prefer primary dated sources. Clearly label an event match as a plausible
    alternative explanation, not automatic exoneration or confirmation.
+   Record checked sources in schema `1.0` and use `events` to create a new event-enriched audit.
 8. Deliver a concise finding with the evidence level, strongest observations, strongest alternative
    explanation, coverage, limitations, and what additional evidence would change the conclusion.
    Link the local Markdown report and machine-readable artifacts when useful.
@@ -100,6 +103,19 @@ Append one local monitoring snapshot:
 
 ```powershell
 python scripts/ghma.py monitor owner/repo --history-dir audit-history/owner-repo
+```
+
+Identity-free collection preflight:
+
+```powershell
+python scripts/ghma.py plan owner/repo --depth standard
+```
+
+Attach checked external evidence and verify the result:
+
+```powershell
+python scripts/ghma.py events path/to/audit external-events.json --output-dir enriched-audit
+python scripts/ghma.py verify enriched-audit
 ```
 
 Use `--restart` only to discard a partial checkpoint or overwrite completed artifacts. Use

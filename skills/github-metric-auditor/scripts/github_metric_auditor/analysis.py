@@ -10,6 +10,7 @@ from typing import Any
 
 from . import ANALYSIS_SCHEMA_VERSION, METHODOLOGY_VERSION, SOFTWARE_VERSION
 from .community import analyze_community
+from .events import analyze_external_events
 from .network import analyze_network, detect_microbursts
 from .provenance import analyze_participation_provenance
 from .utils import utc_now
@@ -553,6 +554,7 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
 
     releases = raw.get("releases", [])
     release_correlations = _release_correlations(timing["bursts"], releases)
+    external_events = analyze_external_events(raw, timing)
     network = analyze_network(raw, repository.get("full_name"))
     community_consistency = analyze_community(raw, timing)
     participation_provenance = analyze_participation_provenance(raw, timing)
@@ -618,7 +620,18 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
         )
     if not requested_profiles:
         limitations.append("Profile analysis was not run for this audit.")
-    limitations.append("External web-event attribution was not checked by the deterministic CLI.")
+    if external_events["status"] == "not_checked":
+        limitations.append("External web-event attribution was not checked.")
+    elif external_events["status"] == "checked_no_events":
+        limitations.append(
+            "The submitted external-event check found no dated events; its source scope may not "
+            "be exhaustive."
+        )
+    else:
+        limitations.append(
+            "Submitted external events are date correlations and do not establish causation or "
+            "automatically explain an anomalous pattern."
+        )
     if network["strength"] == "not_run":
         limitations.append(
             "Co-starring analysis was not run or no microburst met the sampling threshold."
@@ -691,6 +704,7 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
         "community_consistency": community_consistency,
         "participation_provenance": participation_provenance,
         "release_correlations": release_correlations,
+        "external_events": external_events,
         "evidence": {
             "level": level,
             "families": families,

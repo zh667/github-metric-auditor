@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from datetime import datetime, timezone
@@ -8,12 +9,15 @@ from pathlib import Path
 
 from . import SOFTWARE_VERSION
 from .comparison import (
+    load_raw_artifact,
     snapshot_directories,
     update_history_index,
     write_repository_comparison,
     write_snapshot_diff,
 )
-from .github import APIError, RateLimitError, collect_raw, parse_repository
+from .events import attach_external_event_evidence
+from .github import APIError, RateLimitError, collect_raw, parse_repository, plan_collection
+from .operations import verify_manifest
 from .report import write_artifacts
 from .utils import read_json
 
@@ -23,7 +27,9 @@ def _default_output(repository: str) -> Path:
     return Path("audit-output") / f"{owner}-{repo}"
 
 
-def _add_collection_arguments(command: argparse.ArgumentParser) -> None:
+def _add_collection_arguments(
+    command: argparse.ArgumentParser, *, include_restart: bool = True
+) -> None:
     command.add_argument(
         "--depth",
         choices=("triage", "standard"),
@@ -53,11 +59,12 @@ def _add_collection_arguments(command: argparse.ArgumentParser) -> None:
         type=int,
         help="Maximum evenly spaced Issue and Fork pages (triage: 10; standard: 100)",
     )
-    command.add_argument(
-        "--restart",
-        action="store_true",
-        help="Discard a partial checkpoint or overwrite completed artifacts",
-    )
+    if include_restart:
+        command.add_argument(
+            "--restart",
+            action="store_true",
+            help="Discard a partial checkpoint or overwrite completed artifacts",
+        )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -124,6 +131,25 @@ def _parser() -> argparse.ArgumentParser:
         help="History root (default: audit-history/owner-repo)",
     )
     _add_collection_arguments(monitor)
+
+    plan = commands.add_parser(
+        "plan", help="Preview collection access, page budgets, and request ceilings"
+    )
+    plan.add_argument("repository", help="Repository as owner/name or an HTTPS github.com URL")
+    _add_collection_arguments(plan, include_restart=False)
+
+    events = commands.add_parser(
+        "events", help="Attach validated, structured external-event evidence to an audit"
+    )
+    events.add_argument("audit", type=Path, help="Audit directory or raw.json")
+    events.add_argument("events_json", type=Path, help="Structured external-event JSON")
+    events.add_argument("--output-dir", type=Path, required=True, help="New artifact directory")
+    events.add_argument(
+        "--restart", action="store_true", help="Allow overwriting completed output artifacts"
+    )
+
+    verify = commands.add_parser("verify", help="Verify files against an artifact manifest")
+    verify.add_argument("artifact", type=Path, help="Artifact directory or manifest.json")
     return parser
 
 
@@ -235,6 +261,31 @@ def _run_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_plan(args: argparse.Namespace) -> int:
+    options = _collection_options(args)
+    plan = plan_collection(args.repository, depth=args.depth, **options)
+    print(json.dumps(plan, ensure_ascii=False, indent=2, sort_keys=True))
+    return 0
+
+
+def _run_events(args: argparse.Namespace) -> int:
+    raw, _ = load_raw_artifact(args.audit)
+    if not args.events_json.is_file():
+        raise ValueError(f"External-event evidence does not exist: {args.events_json}")
+    evidence = read_json(args.events_json)
+    enriched = attach_external_event_evidence(raw, evidence)
+    _refuse_completed_output(args.output_dir, args.restart)
+    paths = write_artifacts(enriched, args.output_dir)
+    _print_artifacts(paths, "Event-enriched audit artifacts written")
+    return 0
+
+
+def _run_verify(args: argparse.Namespace) -> int:
+    result = verify_manifest(args.artifact)
+    print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
+    return 0 if result["valid"] else 1
+
+
 def _snapshot_name(raw: dict) -> str:
     value = raw.get("collection", {}).get("completed_at")
     if not value:
@@ -306,6 +357,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_diff(args)
         if args.command == "monitor":
             return _run_monitor(args)
+        if args.command == "plan":
+            return _run_plan(args)
+        if args.command == "events":
+            return _run_events(args)
+        if args.command == "verify":
+            return _run_verify(args)
         parser.error("a command is required")
     except RateLimitError as error:
         reset = f" Reset: {error.reset_at}." if error.reset_at else ""

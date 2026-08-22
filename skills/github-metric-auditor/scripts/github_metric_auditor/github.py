@@ -455,6 +455,106 @@ def _minimal_fork(value: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def plan_collection(
+    repository: str,
+    *,
+    depth: str,
+    profile_sample_size: int,
+    network_sample_size: int,
+    seed: int | None,
+    max_star_pages: int,
+    max_community_pages: int,
+    client: GitHubClient | None = None,
+) -> dict[str, Any]:
+    owner, repo = parse_repository(repository)
+    github = client or GitHubClient()
+    repository_path = f"/repos/{quote(owner, safe='')}/{quote(repo, safe='')}"
+    metadata, _ = github.get_json(repository_path)
+    if not isinstance(metadata, dict):
+        raise ValueError("GitHub repository metadata was not an object")
+
+    declared_stars = int(metadata.get("stargazers_count") or 0)
+    forks = int(metadata.get("forks_count") or 0)
+    total_star_pages = math.ceil(declared_stars / 100)
+    total_fork_pages = math.ceil(forks / 100)
+    star_pages = _planned_pages(total_star_pages, max_star_pages)
+    fork_pages = _planned_pages(total_fork_pages, max_community_pages)
+    permissions = (
+        metadata.get("permissions") if isinstance(metadata.get("permissions"), dict) else {}
+    )
+    collaborator = any(
+        bool(permissions.get(name)) for name in ("admin", "maintain", "push", "triage")
+    )
+    if declared_stars == 0 or collaborator:
+        star_access = "likely_available"
+    elif permissions:
+        star_access = "likely_restricted"
+    else:
+        star_access = "unknown"
+
+    profiles_max = (
+        min(profile_sample_size, declared_stars)
+        if depth == "standard" and star_access != "likely_restricted"
+        else 0
+    )
+    network_max = (
+        2 * min(network_sample_size, declared_stars)
+        if depth == "standard" and star_access != "likely_restricted"
+        else 0
+    )
+    fixed_requests = 1 + 1 + len(star_pages) + len(fork_pages)
+    community_count_min = 3
+    community_count_max = 3 * max(1, max_community_pages)
+    community_collection_max = 3 * max_community_pages
+    return {
+        "software_version": SOFTWARE_VERSION,
+        "methodology_version": METHODOLOGY_VERSION,
+        "kind": "collection_plan",
+        "repository": str(metadata.get("full_name") or f"{owner}/{repo}"),
+        "depth": depth,
+        "seed": seed if seed is not None else stable_seed(f"{owner}/{repo}".casefold()),
+        "public_metrics": {
+            "declared_stars": declared_stars,
+            "forks": forks,
+            "open_issue_like_count": int(metadata.get("open_issues_count") or 0),
+        },
+        "star_timeline_access": star_access,
+        "star_timeline_access_note": (
+            "In GitHub's post-July-2026 API, admins/collaborators can list Stargazers. This "
+            "preflight infers access from repository permissions and never fetches a Stargazer "
+            "identity. The audit records the authoritative result."
+        ),
+        "page_plan": {
+            "stars": {"total": total_star_pages, "planned": star_pages},
+            "forks": {"total": total_fork_pages, "planned": fork_pages},
+            "issues": {"total": None, "planned_up_to": max_community_pages},
+            "pull_requests": {"total": None, "planned_up_to": max_community_pages},
+            "contributors": {"total": None, "planned_up_to": max_community_pages},
+        },
+        "account_request_ceiling": {
+            "profiles": profiles_max,
+            "network_histories": network_max,
+            "network_is_conditional_on_a_qualifying_microburst": True,
+        },
+        "estimated_audit_request_range": {
+            "minimum": fixed_requests + community_count_min + profiles_max,
+            "maximum": (
+                fixed_requests
+                + community_count_max
+                + community_collection_max
+                + profiles_max
+                + network_max
+            ),
+        },
+        "limitations": [
+            "Issue, pull-request, and contributor totals require paginated audit requests and are "
+            "therefore represented as configured ceilings in this identity-free preflight.",
+            "The request maximum assumes every bounded community stream and both conditional "
+            "network cohorts are fully requested.",
+        ],
+    }
+
+
 def _validate_checkpoint_options(
     raw: dict[str, Any],
     *,

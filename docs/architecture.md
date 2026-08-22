@@ -60,6 +60,14 @@ Codex Skill -> selects depth, runs the engine, checks external events, explains 
 - appends versioned snapshots and hashes to a local `history.json` index;
 - performs one read-only collection per explicit `monitor` invocation and does not schedule itself.
 
+### Evidence operations
+
+- `plan` reads repository metadata and permission flags, then estimates page/account request
+  ceilings without fetching or retaining a Stargazer identity;
+- `events` validates a repository-bound HTTPS source list, copies sanitized dates/URLs into a new
+  raw artifact, and deterministically aligns them with burst windows;
+- `verify` recomputes every manifest file hash without modifying the artifact directory.
+
 ### Agent adapter
 
 - chooses triage or standard depth;

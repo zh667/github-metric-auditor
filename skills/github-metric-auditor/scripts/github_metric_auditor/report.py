@@ -39,6 +39,7 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     network = analysis["network"]
     community_consistency = analysis["community_consistency"]
     participation = analysis["participation_provenance"]
+    external_events = analysis["external_events"]
     evidence = analysis["evidence"]
 
     lines = [
@@ -447,6 +448,51 @@ def render_markdown(analysis: dict[str, Any]) -> str:
         )
     else:
         alternative = "No detected burst currently requires an event explanation."
+
+    lines.extend(["## External event evidence", ""])
+    if external_events["status"] == "not_checked":
+        lines.extend(
+            ["Status: **not_checked**. No structured external-event evidence was supplied.", ""]
+        )
+    elif external_events["correlations"]:
+        lines.extend(
+            [
+                f"Status: **{external_events['status']}**; checked at "
+                f"{external_events['checked_at']}.",
+                "",
+                "| Source type | Published | Nearest burst | Relation | Source |",
+                "|---|---|---|---|---|",
+            ]
+        )
+        for event in external_events["correlations"]:
+            lines.append(
+                f"| {event['source_type']} | {event['published_at']} | "
+                f"{event['nearest_burst_date'] or 'N/A'} | {event['relation']} | "
+                f"[source]({event['url']}) |"
+            )
+        lines.extend(
+            [
+                "",
+                external_events["interpretation"],
+                "",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                f"Status: **checked_no_events**; checked at {external_events['checked_at']}. ",
+                "No dated event was submitted from the checked source set. This is not an "
+                "exhaustive proof that no external explanation exists.",
+                "",
+            ]
+        )
+
+    if external_events["nearby_events"]:
+        alternative = (
+            "At least one submitted external event matches or precedes a burst by no more than "
+            "seven days and is a plausible alternative explanation; date alignment alone does "
+            "not establish causation."
+        )
 
     lines.extend(
         [

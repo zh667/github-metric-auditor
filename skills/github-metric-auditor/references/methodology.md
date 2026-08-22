@@ -1,6 +1,6 @@
 # Methodology
 
-Methodology version `0.6` is an exploratory Star, network, Issue/Fork, and participation audit, not a trained fraud
+Methodology version `0.7` is an exploratory Star, network, Issue/Fork, participation, and external-event audit, not a trained fraud
 classifier.
 
 ## Order of operations
@@ -38,7 +38,7 @@ classifier.
 - `insufficient`: declared Stars, collected Stars, or timeline coverage cannot support inference.
 - `low`: no multi-family anomaly crossed the exploratory rules.
 - `moderate`: at least two independent evidence families cross the exploratory rules.
-- `high`: intentionally unavailable in methodology `0.6`.
+- `high`: intentionally unavailable in methodology `0.7`.
 
 The level describes evidence of anomalous interaction patterns. It does not describe repository
 quality and does not attribute behavior to a repository owner.

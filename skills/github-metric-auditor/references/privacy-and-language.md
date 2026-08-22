@@ -11,6 +11,9 @@
   user separately requests that specific action after reviewing the content.
 - Store only the profile fields required for aggregates. Never persist access tokens, authorization
   headers, cookies, email addresses, profile text, names, locations, or private account fields.
+- Structured external evidence stores only source type, public timestamp, and an HTTPS URL. Do not
+  copy article text, social content, author profiles, credentials, or speculative notes into raw
+  evidence.
 
 ## Calibrated wording
 

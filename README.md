@@ -2,7 +2,7 @@
 
 Evidence-first, reproducible audits of suspicious GitHub repository metrics.
 
-> Status: stratified profile audit and calibrated repository comparison v0.6. This project detects anomalous interaction patterns; it does not prove
+> Status: structured external-event evidence and reproducibility operations v0.7. This project detects anomalous interaction patterns; it does not prove
 > that a repository owner purchased or coordinated activity.
 
 ## Why
@@ -38,6 +38,8 @@ GitHub Metric Auditor aims to connect those ends with a local, inspectable workf
 - Diffs two snapshots of one repository, keeping changed account identifiers in a local-only
   artifact and aggregate counts in the Markdown report.
 - Appends one read-only snapshot per `monitor` invocation; scheduling remains outside the Skill.
+- Previews access and request ceilings with `plan`, attaches sanitized dated sources with `events`,
+  and verifies artifact hashes with `verify`.
 - Runs with Python's standard library; development and tests use Pytest and Ruff.
 
 The project does not automatically schedule collection or interact with target repositories.
@@ -98,6 +100,20 @@ the previous snapshot:
 python skills/github-metric-auditor/scripts/ghma.py monitor owner/repo --history-dir audit-history/owner-repo
 ```
 
+Preview access and worst-case request budgets without fetching Stargazer identities:
+
+```powershell
+python skills/github-metric-auditor/scripts/ghma.py plan owner/repo --depth standard
+```
+
+Attach a checked structured event file to an existing audit in a new artifact directory, then
+verify every manifest hash:
+
+```powershell
+python skills/github-metric-auditor/scripts/ghma.py events audit-dir external-events.json --output-dir audit-with-events
+python skills/github-metric-auditor/scripts/ghma.py verify audit-with-events
+```
+
 ## Install the Codex Skill
 
 The self-contained Skill is in [`skills/github-metric-auditor`](skills/github-metric-auditor). Copy
@@ -136,6 +152,7 @@ not prove fraud.
 - [Issue/Fork methodology](docs/community-methodology.md)
 - [Participation provenance methodology](docs/participation-methodology.md)
 - [Comparison and monitoring methodology](docs/comparison-methodology.md)
+- [External evidence and operations](docs/operations-methodology.md)
 - [Report contract](docs/report-contract.md)
 - [Roadmap](docs/roadmap.md)
 - [Security policy](SECURITY.md)

@@ -13,7 +13,7 @@ Every standard report includes:
 9. network cohort coverage, history truncation, and anonymized background-adjusted ranks;
 10. Issue/Fork page coverage, aggregate descriptors, and Star-cohort overlap;
 11. Issue/pull-request author-source aggregates and contributor concentration;
-12. release correlations and external-event check status;
+12. release correlations and structured external-event check status/source alignment;
 13. missing evidence and limitations;
 14. strongest alternative explanation;
 15. facts that would change the interpretation;
@@ -40,3 +40,9 @@ than evidence of intent.
 
 Local monitoring stores each successful audit in a timestamped directory and maintains
 `history.json` with software/methodology versions, depth, coverage, and raw-artifact hashes.
+
+`events` writes a new ordinary audit quartet rather than editing a completed audit in place.
+Structured evidence is repository-bound, status `checked`, and limited to source type, ISO-8601
+publication/check timestamps, and HTTPS URL. `verify` recomputes every path in `manifest.files`,
+rejects paths that escape the artifact directory, reports missing/mismatched files, and does not
+modify any artifact.
