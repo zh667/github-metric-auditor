@@ -8,9 +8,11 @@ import pytest
 from github_metric_auditor.github import (
     RateLimitError,
     _endpoint_count,
+    _minimal_contributor,
     _minimal_fork,
     _minimal_issue,
     _minimal_profile,
+    _minimal_pull,
     _minimal_star_event,
     _planned_pages,
     collect_raw,
@@ -143,6 +145,46 @@ def test_minimal_fork_discards_urls_and_owner_profile_fields() -> None:
     assert fork["owner"] == {"login": "forker", "type": "User"}
 
 
+def test_minimal_pull_discards_title_body_and_repository_refs() -> None:
+    pull = _minimal_pull(
+        {
+            "id": 1,
+            "number": 2,
+            "title": "Discarded title",
+            "body": "Discarded body",
+            "created_at": "2026-01-01T00:00:00Z",
+            "merged_at": "2026-01-02T00:00:00Z",
+            "user": {"login": "author", "type": "User", "email": "discarded@example.test"},
+            "author_association": "NONE",
+            "head": {"repo": {"full_name": "discarded/private-looking"}},
+        }
+    )
+
+    serialized = json.dumps(pull)
+    assert pull["author"] == {"login": "author", "type": "User"}
+    assert pull["merged_at"] == "2026-01-02T00:00:00Z"
+    assert "Discarded" not in serialized
+    assert "example.test" not in serialized
+    assert "private-looking" not in serialized
+
+
+def test_minimal_contributor_discards_anonymous_identity_fields() -> None:
+    contributor = _minimal_contributor(
+        {
+            "name": "Discarded name",
+            "email": "discarded@example.test",
+            "contributions": 4,
+        }
+    )
+
+    assert contributor == {
+        "login": None,
+        "type": "Anonymous",
+        "contributions": 4,
+        "anonymous": True,
+    }
+
+
 class FakeClient:
     authenticated = True
 
@@ -192,9 +234,29 @@ class FakeClient:
                 },
             ], {}
         if endpoint.endswith("/pulls"):
-            return [{"id": 1}], {}
+            if "sort" not in (params or {}):
+                return [{"id": 1}], {}
+            return [
+                {
+                    "id": 2,
+                    "number": 2,
+                    "title": "Discarded pull title",
+                    "body": "Discarded pull body",
+                    "created_at": "2026-01-02T00:00:00Z",
+                    "merged_at": "2026-01-03T00:00:00Z",
+                    "user": {"login": "pull-author", "type": "User"},
+                    "author_association": "NONE",
+                }
+            ], {}
         if endpoint.endswith("/contributors"):
-            return [{"login": "contributor"}], {}
+            return [
+                {
+                    "login": "contributor",
+                    "type": "User",
+                    "contributions": 3,
+                    "email": "discarded@example.test",
+                }
+            ], {}
         if endpoint.endswith("/forks"):
             assert (params or {}).get("sort") == "oldest"
             return [
@@ -337,7 +399,11 @@ def test_collection_writes_resumable_sanitized_checkpoint(tmp_path: Path) -> Non
     assert "sanitized issue" not in serialized
     assert "sanitized body" not in serialized
     assert len(raw["issue_pages"]["1"]) == 1
+    assert len(raw["pull_pages"]["1"]) == 1
     assert len(raw["fork_pages"]["1"]) == 1
+    assert len(raw["contributor_pages"]["1"]) == 1
+    assert "discarded pull" not in serialized
+    assert "discarded@example.test" not in serialized
 
 
 def test_resume_rejects_changed_collection_options(tmp_path: Path) -> None:

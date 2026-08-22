@@ -22,7 +22,8 @@ Codex Skill -> selects depth, runs the engine, checks external events, explains 
 
 - validates repository identifiers;
 - paginates GitHub REST responses;
-- sanitizes Issue text into non-readable descriptors before checkpointing;
+- sanitizes Issue text into non-readable descriptors and minimizes pull-request/contributor fields
+  before checkpointing;
 - records API version, retrieval time, page counts, and coverage;
 - saves resumable checkpoints;
 - excludes authentication material from every artifact.
@@ -36,6 +37,8 @@ Codex Skill -> selects depth, runs the engine, checks external events, explains 
 - computes sub-hour concentration and deterministic target/baseline network cohorts;
 - compares co-starring overlap and synchrony after within-repository background correction;
 - measures Issue/Fork timing, privacy-safe descriptors, and Star-cohort overlap;
+- summarizes Issue/pull-request author provenance and contributor concentration as descriptive
+  context;
 - correlates releases with bursts;
 - emits observations and cautious inferences.
 

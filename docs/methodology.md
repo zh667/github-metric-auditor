@@ -1,7 +1,7 @@
 # Methodology
 
-Methodology version `0.3` adds privacy-minimized Issue/Fork consistency evidence. The version changes
-whenever report interpretation changes.
+Methodology version `0.5` adds aggregate Issue/pull-request author provenance and contributor
+concentration. The version changes whenever report interpretation changes.
 
 ## Data completeness first
 
@@ -17,7 +17,8 @@ Incomplete evidence cannot produce a strong conclusion.
   same-size sample outside all qualifying windows supplies the background cohort.
 - Network collection uses only the most recent public Star-history page per selected account and
   records truncation explicitly.
-- Issue and Fork pages are collected chronologically with independent deterministic page caps.
+- Issue, pull-request, contributor, and Fork pages are collected with independent deterministic
+  page caps.
 - Issue titles become normalized SHA-256 descriptors at collection time; raw titles and bodies are
   discarded. Pull requests returned by the Issues endpoint are excluded.
 - Burst and non-burst periods are represented separately when possible.
@@ -33,6 +34,8 @@ Incomplete evidence cannot produce a strong conclusion.
 - Issue/Fork evidence requires coverage, a concentrated community-event pattern, and overlap with
   the Star microburst cohort. Low participation, old unanswered Issues, and passive Forks are not
   independently qualifying signals.
+- Author associations and contributor concentration are descriptive participation context. They
+  never increase the anomaly-evidence level on their own.
 - Proportions include Wilson intervals when the sample supports them.
 - Related profile fields are reported as one signal family instead of repeatedly adding independent points.
 - Deleted or unavailable accounts are `unknown`, not automatically fraudulent.

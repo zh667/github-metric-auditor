@@ -298,7 +298,9 @@ def _initial_raw(
         "releases": [],
         "star_pages": {},
         "issue_pages": {},
+        "pull_pages": {},
         "fork_pages": {},
+        "contributor_pages": {},
         "profile_sample": {"selection": [], "results": {}},
         "network_sample": {"selection": [], "results": {}},
         "collection": {
@@ -315,9 +317,15 @@ def _initial_raw(
             "total_issue_pages": None,
             "planned_issue_pages": [],
             "completed_issue_pages": [],
+            "total_pull_pages": None,
+            "planned_pull_pages": [],
+            "completed_pull_pages": [],
             "total_fork_pages": None,
             "planned_fork_pages": [],
             "completed_fork_pages": [],
+            "total_contributor_pages": None,
+            "planned_contributor_pages": [],
+            "completed_contributor_pages": [],
             "sample_seed": seed,
             "max_star_pages": max_star_pages,
             "star_page_size": 100,
@@ -347,7 +355,10 @@ def _minimal_repository(value: dict[str, Any]) -> dict[str, Any]:
         "subscribers_count",
         "default_branch",
     )
-    return {field: value.get(field) for field in fields}
+    result = {field: value.get(field) for field in fields}
+    owner = value.get("owner") if isinstance(value.get("owner"), dict) else {}
+    result["owner"] = {"login": owner.get("login"), "type": owner.get("type")}
+    return result
 
 
 def _minimal_profile(value: dict[str, Any]) -> dict[str, Any]:
@@ -396,6 +407,32 @@ def _minimal_issue(value: dict[str, Any]) -> dict[str, Any]:
         "has_body": bool(str(body or "").strip()),
         "body_characters": len(str(body or "")),
         **_title_descriptor(value.get("title")),
+    }
+
+
+def _minimal_pull(value: dict[str, Any]) -> dict[str, Any]:
+    user = value.get("user") if isinstance(value.get("user"), dict) else {}
+    return {
+        "id": value.get("id"),
+        "number": value.get("number"),
+        "created_at": value.get("created_at"),
+        "updated_at": value.get("updated_at"),
+        "closed_at": value.get("closed_at"),
+        "merged_at": value.get("merged_at"),
+        "state": value.get("state"),
+        "draft": bool(value.get("draft")),
+        "author": {"login": user.get("login"), "type": user.get("type")},
+        "author_association": value.get("author_association"),
+    }
+
+
+def _minimal_contributor(value: dict[str, Any]) -> dict[str, Any]:
+    login = value.get("login")
+    return {
+        "login": login,
+        "type": value.get("type") if login else "Anonymous",
+        "contributions": int(value.get("contributions") or 0),
+        "anonymous": not bool(login),
     }
 
 
@@ -545,14 +582,26 @@ def collect_raw(
             raw["community"].get("pulls_total") or 0
         )
         total_issue_pages = math.ceil(issue_like_total / 100)
+        total_pull_pages = math.ceil(int(raw["community"].get("pulls_total") or 0) / 100)
         total_fork_pages = math.ceil(int(raw["repository"].get("forks_count") or 0) / 100)
+        total_contributor_pages = math.ceil(
+            int(raw["community"].get("contributors_total") or 0) / 100
+        )
         raw["collection"]["total_issue_pages"] = total_issue_pages
         raw["collection"]["planned_issue_pages"] = _planned_pages(
             total_issue_pages, max_community_pages
         )
+        raw["collection"]["total_pull_pages"] = total_pull_pages
+        raw["collection"]["planned_pull_pages"] = _planned_pages(
+            total_pull_pages, max_community_pages
+        )
         raw["collection"]["total_fork_pages"] = total_fork_pages
         raw["collection"]["planned_fork_pages"] = _planned_pages(
             total_fork_pages, max_community_pages
+        )
+        raw["collection"]["total_contributor_pages"] = total_contributor_pages
+        raw["collection"]["planned_contributor_pages"] = _planned_pages(
+            total_contributor_pages, max_community_pages
         )
         _checkpoint(partial_path, raw)
 
@@ -574,6 +623,22 @@ def collect_raw(
         )
         _checkpoint(partial_path, raw)
 
+    for page in raw["collection"].get("planned_pull_pages", []):
+        page_key = str(page)
+        if page_key in raw["pull_pages"]:
+            continue
+        data, _ = github.get_json(
+            f"{repository_path}/pulls",
+            {"state": "all", "sort": "created", "direction": "asc", "per_page": 100, "page": page},
+        )
+        raw["pull_pages"][page_key] = [
+            _minimal_pull(item) for item in data if isinstance(item, dict)
+        ]
+        raw["collection"]["completed_pull_pages"] = sorted(
+            int(value) for value in raw["pull_pages"]
+        )
+        _checkpoint(partial_path, raw)
+
     for page in raw["collection"].get("planned_fork_pages", []):
         page_key = str(page)
         if page_key in raw["fork_pages"]:
@@ -587,6 +652,22 @@ def collect_raw(
         ]
         raw["collection"]["completed_fork_pages"] = sorted(
             int(value) for value in raw["fork_pages"]
+        )
+        _checkpoint(partial_path, raw)
+
+    for page in raw["collection"].get("planned_contributor_pages", []):
+        page_key = str(page)
+        if page_key in raw["contributor_pages"]:
+            continue
+        data, _ = github.get_json(
+            f"{repository_path}/contributors",
+            {"anon": "true", "per_page": 100, "page": page},
+        )
+        raw["contributor_pages"][page_key] = [
+            _minimal_contributor(item) for item in data if isinstance(item, dict)
+        ]
+        raw["collection"]["completed_contributor_pages"] = sorted(
+            int(value) for value in raw["contributor_pages"]
         )
         _checkpoint(partial_path, raw)
 

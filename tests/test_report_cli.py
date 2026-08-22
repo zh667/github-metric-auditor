@@ -72,6 +72,32 @@ def test_report_redacts_network_account_and_repository_identities(
             }
         ]
     }
+    synthetic_raw["pull_pages"] = {
+        "1": [
+            {
+                "id": 3,
+                "number": 3,
+                "created_at": "2026-01-16T00:03:00Z",
+                "merged_at": "2026-01-17T00:00:00Z",
+                "author": {"login": "pull-account-identity", "type": "User"},
+                "author_association": "NONE",
+            }
+        ]
+    }
+    synthetic_raw["contributor_pages"] = {
+        "1": [
+            {
+                "login": "contributor-account-identity",
+                "type": "User",
+                "contributions": 3,
+                "anonymous": False,
+            }
+        ]
+    }
+    synthetic_raw["repository"]["owner"] = {"login": "fixture", "type": "User"}
+    synthetic_raw["community"]["pulls_total"] = 1
+    synthetic_raw["community"]["contributors_total"] = 1
+    synthetic_raw["collection"]["total_pull_pages"] = 1
     synthetic_raw["collection"]["max_community_pages"] = 100
 
     paths = write_artifacts(synthetic_raw, tmp_path)
@@ -82,10 +108,14 @@ def test_report_redacts_network_account_and_repository_identities(
     assert "sensitive/other-repository" not in report
     assert "issue-account-identity" not in report
     assert "fork-account-identity" not in report
+    assert "pull-account-identity" not in report
+    assert "contributor-account-identity" not in report
     assert "private-fingerprint-value" not in report
     assert "sensitive/other-repository" in analysis
     assert "issue-account-identity" not in analysis
     assert "fork-account-identity" not in analysis
+    assert "pull-account-identity" not in analysis
+    assert "contributor-account-identity" not in analysis
 
 
 def test_cli_analyzes_saved_fixture(tmp_path: Path, synthetic_raw: dict) -> None:

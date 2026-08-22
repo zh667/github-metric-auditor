@@ -11,6 +11,7 @@ from typing import Any
 from . import ANALYSIS_SCHEMA_VERSION, METHODOLOGY_VERSION, SOFTWARE_VERSION
 from .community import analyze_community
 from .network import analyze_network, detect_microbursts
+from .provenance import analyze_participation_provenance
 from .utils import utc_now
 
 
@@ -479,6 +480,7 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
     release_correlations = _release_correlations(timing["bursts"], releases)
     network = analyze_network(raw, repository.get("full_name"))
     community_consistency = analyze_community(raw, timing)
+    participation_provenance = analyze_participation_provenance(raw, timing)
     families = _evidence_families(timing, profiles, network, community_consistency)
 
     depth = raw.get("collection", {}).get("depth", "unknown")
@@ -499,10 +501,18 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
         stream["rate"] is None or stream["rate"] >= 0.9
         for stream in community_consistency["coverage"].values()
     )
+    provenance_completion_ok = participation_provenance["strength"] == "not_run" or all(
+        stream["coverage"]["rate"] is None or stream["coverage"]["rate"] >= 0.9
+        for stream in (
+            participation_provenance["pull_requests"],
+            participation_provenance["contributors"],
+        )
+    )
     if (
         timeline_coverage >= 0.95
         and network_completion_ok
         and community_completion_ok
+        and provenance_completion_ok
         and (
             depth == "triage"
             or profiles["completion_rate"] is None
@@ -560,6 +570,13 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
             "A later Fork push is repository-level activity and does not identify an author or "
             "prove independent development."
         )
+    if participation_provenance["strength"] == "not_run":
+        limitations.append("Pull Request and contributor provenance collection was not run.")
+    else:
+        limitations.append(
+            "GitHub author associations and contribution concentration describe participation "
+            "structure; owner-led work is not independently anomalous."
+        )
 
     return {
         "schema_version": ANALYSIS_SCHEMA_VERSION,
@@ -588,6 +605,7 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
         "profiles": profiles,
         "network": network,
         "community_consistency": community_consistency,
+        "participation_provenance": participation_provenance,
         "release_correlations": release_correlations,
         "evidence": {
             "level": level,
