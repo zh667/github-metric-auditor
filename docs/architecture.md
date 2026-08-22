@@ -53,6 +53,8 @@ Codex Skill -> selects depth, runs the engine, checks external events, explains 
 
 - validates matched methodology, analysis depth, signal availability, and coverage before a
   cross-repository comparison;
+- separately evaluates Star scale, repository age, observation span, and profile sample adequacy
+  before calling the matched inputs an analytically useful baseline;
 - compares two raw snapshots of the same repository as observed public state, not causal evidence;
 - keeps changed account identifiers in `changes.local.json` and out of aggregate reports;
 - appends versioned snapshots and hashes to a local `history.json` index;

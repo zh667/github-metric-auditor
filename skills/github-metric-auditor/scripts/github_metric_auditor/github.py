@@ -332,6 +332,7 @@ def _initial_raw(
             "total_star_pages": None,
             "planned_star_pages": [],
             "completed_star_pages": [],
+            "star_timeline_availability": "not_checked",
             "external_event_attribution": "not_checked",
         },
         "errors": [],
@@ -362,7 +363,7 @@ def _minimal_repository(value: dict[str, Any]) -> dict[str, Any]:
 
 
 def _minimal_profile(value: dict[str, Any]) -> dict[str, Any]:
-    fields = ("created_at", "public_repos", "public_gists", "followers", "following")
+    fields = ("type", "created_at", "public_repos", "public_gists", "followers", "following")
     profile = {field: value.get(field) for field in fields}
     profile["has_bio"] = bool(str(value.get("bio") or "").strip())
     return profile
@@ -549,6 +550,9 @@ def collect_raw(
         raw["collection"]["planned_star_pages"] = planned
         _checkpoint(partial_path, raw)
 
+    if raw["collection"].get("total_star_pages") == 0:
+        raw["collection"]["star_timeline_availability"] = "available"
+
     if not raw["community"]:
         count_page_budget = max(1, max_community_pages)
         issue_like_total = _endpoint_count(
@@ -689,14 +693,34 @@ def collect_raw(
 
     planned_pages = raw["collection"].get("planned_star_pages", [])
     for page in planned_pages:
+        if raw["collection"].get("star_timeline_availability") == "restricted":
+            break
         page_key = str(page)
         if page_key in raw["star_pages"]:
             continue
-        data, _ = github.get_json(
-            f"{repository_path}/stargazers",
-            {"per_page": 100, "page": page},
-            accept="application/vnd.github.star+json",
-        )
+        try:
+            data, _ = github.get_json(
+                f"{repository_path}/stargazers",
+                {"per_page": 100, "page": page},
+                accept="application/vnd.github.star+json",
+            )
+        except APIError as error:
+            if error.status != 404:
+                raise
+            raw["collection"]["star_timeline_availability"] = "restricted"
+            raw["errors"].append(
+                {
+                    "phase": "stargazers",
+                    "status": 404,
+                    "meaning": (
+                        "GitHub restricts Stargazer-list access to repository admins and "
+                        "collaborators; metadata-only analysis remains available."
+                    ),
+                }
+            )
+            _checkpoint(partial_path, raw)
+            break
+        raw["collection"]["star_timeline_availability"] = "available"
         raw["star_pages"][page_key] = [
             {
                 "login": item.get("user", {}).get("login"),

@@ -1,6 +1,6 @@
 # Comparison and monitoring methodology
 
-## Compare repositories only on a matched contract
+## Require both collection and analytical compatibility
 
 Use the deterministic `compare` command. It requires equal analysis schema, methodology, depth,
 completeness class, and signal-phase availability. Star timeline coverage must be within five
@@ -8,8 +8,14 @@ percentage points; completion rates for collected profile, network, and Issue/Fo
 within ten percentage points. If the gate fails, report the mismatch and recollect rather than
 manually ranking unlike artifacts.
 
-The output is a descriptive table, not a popularity or quality ranking. Repository age, audience,
-purpose, and external exposure remain possible confounders.
+After that contract passes, require the separate analytical gate before treating one repository as
+a useful baseline. It rejects fewer than 10 Stars, more than 10x Star-scale difference, substantial
+age/history-span mismatch, and fewer than 20 completed profiles when that phase ran. A failed second
+gate may retain an aggregate table for transparency, but the comparison must be labelled unsuitable
+as a baseline.
+
+Even two passing repositories produce a descriptive table, not a popularity or quality ranking.
+Audience, purpose, and external exposure remain possible confounders.
 
 ## Interpret snapshot changes as observed state
 

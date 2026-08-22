@@ -2,7 +2,7 @@
 
 Evidence-first, reproducible audits of suspicious GitHub repository metrics.
 
-> Status: audit, matched comparison, local snapshot history, and participant provenance v0.5. This project detects anomalous interaction patterns; it does not prove
+> Status: stratified profile audit and calibrated repository comparison v0.6. This project detects anomalous interaction patterns; it does not prove
 > that a repository owner purchased or coordinated activity.
 
 ## Why
@@ -17,8 +17,12 @@ GitHub Metric Auditor aims to connect those ends with a local, inspectable workf
 ## What the auditor does
 
 - Collects repository metrics, timestamped Stargazer pages, releases, and public profile samples.
+- Since GitHub's July 2026 restriction, full Star-timeline/profile/network analysis of another
+  repository requires the authenticated account to be its admin or collaborator; otherwise the
+  audit continues with metadata and community evidence and reports the Star phases as restricted.
 - Detects robust daily bursts and measures their densest 1, 5, 10, 30, and 60-minute windows.
-- Compares burst-period profiles with a time-stratified baseline.
+- Compares burst-period profiles with a seeded, time-stratified baseline and reports aggregate
+  account types plus age, repository, and follower distributions.
 - For qualifying microbursts, compares co-starring overlap and 30-minute synchrony against a
   same-size, time-stratified account cohort. Popular repositories do not qualify from raw overlap
   alone.
@@ -29,8 +33,8 @@ GitHub Metric Auditor aims to connect those ends with a local, inspectable workf
 - Preserves raw evidence, analysis JSON, an aggregate Markdown report, and a SHA-256 manifest.
 - Checkpoints every Star, Issue, pull-request, contributor, and Fork page, profile, and public
   account-history request.
-- Compares repositories only when methodology, depth, signal availability, and coverage are
-  compatible.
+- Separates reproducible collection compatibility from analytical comparability so tiny,
+  scale-mismatched, age-mismatched, or weak-profile baselines are visibly rejected.
 - Diffs two snapshots of one repository, keeping changed account identifiers in a local-only
   artifact and aggregate counts in the Markdown report.
 - Appends one read-only snapshot per `monitor` invocation; scheduling remains outside the Skill.
@@ -42,6 +46,10 @@ The project does not automatically schedule collection or interact with target r
 
 Python 3.10+ is required. An authenticated [GitHub CLI](https://cli.github.com/) session is
 recommended to avoid the low unauthenticated API limit.
+
+GitHub now limits Stargazer-list access to repository admins and collaborators. Auditing an
+unaffiliated public repository still produces a bounded metadata/community report, but cannot
+inspect individual Star timestamps or sample those accounts unless access is granted.
 
 ```powershell
 git clone https://github.com/zh667/github-metric-auditor.git
@@ -70,7 +78,8 @@ Use `--network-sample 0` to skip that phase or another non-negative value to bou
 Use `--max-community-pages` to bound the independently sampled Issue, pull-request, contributor,
 and Fork page sets.
 
-Compare two or more completed audits only when their collection contracts match:
+Compare two or more completed audits. The command first enforces a matching collection contract,
+then labels whether the repositories form a meaningful analytical baseline:
 
 ```powershell
 python skills/github-metric-auditor/scripts/ghma.py compare audit-a audit-b --output-dir comparison-output

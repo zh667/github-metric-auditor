@@ -60,6 +60,7 @@ def render_markdown(analysis: dict[str, Any]) -> str:
         f"| Declared stars | {_number(coverage['declared_stars'])} |",
         f"| Timestamped stars collected | {_number(coverage['collected_timestamped_stars'])} |",
         f"| Timeline coverage | {_percent(coverage['timeline_coverage'])} |",
+        f"| Star timeline availability | {coverage['star_timeline_availability']} |",
         f"| Data completeness | {coverage['data_completeness']} |",
         f"| External event attribution | {coverage['external_event_attribution']} |",
         "",
@@ -162,6 +163,19 @@ def render_markdown(analysis: dict[str, Any]) -> str:
             f"Requested: **{profiles['requested']}**; completed: **{profiles['completed']}**; "
             f"completion: **{_percent(profiles['completion_rate'])}**.",
             "",
+            f"Sampling: `{profiles['sampling']['method']}` with recorded seed "
+            f"`{profiles['sampling']['seed']}`.",
+            "",
+            "| Sampling stratum | Selected | Completed | Completion |",
+            "|---|---:|---:|---:|",
+            f"| Burst | {profiles['sampling']['strata']['burst']['selected']} | "
+            f"{profiles['sampling']['strata']['burst']['completed']} | "
+            f"{_percent(profiles['sampling']['strata']['burst']['completion_rate'])} |",
+            f"| Time-stratified baseline | "
+            f"{profiles['sampling']['strata']['baseline']['selected']} | "
+            f"{profiles['sampling']['strata']['baseline']['completed']} | "
+            f"{_percent(profiles['sampling']['strata']['baseline']['completion_rate'])} |",
+            "",
             "| Indicator | Overall | Burst stratum | Baseline stratum |",
             "|---|---:|---:|---:|",
         ]
@@ -179,6 +193,38 @@ def render_markdown(analysis: dict[str, Any]) -> str:
             f"{_metric_value(profiles['burst'][key])} | "
             f"{_metric_value(profiles['baseline'][key])} |"
         )
+    lines.append("")
+
+    lines.extend(
+        [
+            "| Account type | Overall | Burst stratum | Baseline stratum |",
+            "|---|---:|---:|---:|",
+        ]
+    )
+    for key, label in (
+        ("user", "User"),
+        ("bot", "Bot"),
+        ("organization", "Organization"),
+        ("unknown", "Unknown"),
+    ):
+        lines.append(
+            f"| {label} | {_metric_value(profiles['overall']['account_types'][key])} | "
+            f"{_metric_value(profiles['burst']['account_types'][key])} | "
+            f"{_metric_value(profiles['baseline']['account_types'][key])} |"
+        )
+    lines.extend(
+        ["", "| Numeric profile field | Median | Interquartile range |", "|---|---:|---:|"]
+    )
+    for key, label in (
+        ("account_age_days", "Account age at Star (days)"),
+        ("public_repositories", "Public repositories"),
+        ("followers", "Followers"),
+    ):
+        distribution = profiles["overall"][key]
+        median = distribution["median"] if distribution["median"] is not None else "N/A"
+        p25 = distribution["p25"] if distribution["p25"] is not None else "N/A"
+        p75 = distribution["p75"] if distribution["p75"] is not None else "N/A"
+        lines.append(f"| {label} | {median} | {p25}–{p75} |")
     lines.append("")
 
     cluster = profiles["overall"].get("maximum_14d_creation_cluster")

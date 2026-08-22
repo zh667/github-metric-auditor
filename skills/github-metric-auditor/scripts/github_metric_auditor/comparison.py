@@ -8,7 +8,7 @@ from . import METHODOLOGY_VERSION, SOFTWARE_VERSION
 from .analysis import flatten_stargazers, parse_timestamp
 from .utils import read_json, sha256_file, utc_now, write_json_atomic, write_text_atomic
 
-COMPARISON_SCHEMA_VERSION = "1.0"
+COMPARISON_SCHEMA_VERSION = "1.1"
 SNAPSHOT_DIFF_SCHEMA_VERSION = "1.0"
 HISTORY_SCHEMA_VERSION = "1.0"
 
@@ -113,11 +113,81 @@ def comparison_compatibility(analyses: list[dict[str, Any]]) -> dict[str, Any]:
 
     return {
         "comparable": not reasons,
+        "collection_compatible": not reasons,
         "reasons": reasons,
         "timeline_coverage_spread": round(timeline_spread, 4),
         "required": (
             "Matching schema, methodology, depth, completeness class, phase availability, and "
             "bounded coverage differences."
+        ),
+    }
+
+
+def _repository_age_days(analysis: dict[str, Any]) -> int | None:
+    created = parse_timestamp(analysis.get("repository", {}).get("created_at"))
+    analyzed = parse_timestamp(analysis.get("analyzed_at"))
+    if created is None or analyzed is None:
+        return None
+    return max(0, (analyzed - created).days)
+
+
+def _observation_span_days(analysis: dict[str, Any]) -> int:
+    daily = analysis.get("timing", {}).get("daily_counts", [])
+    dates = sorted(
+        parsed.date()
+        for row in daily
+        if (parsed := parse_timestamp(str(row.get("date") or ""))) is not None
+    )
+    return (dates[-1] - dates[0]).days + 1 if dates else 0
+
+
+def analytical_comparability(analyses: list[dict[str, Any]]) -> dict[str, Any]:
+    if len(analyses) < 2:
+        raise ValueError("At least two analysis artifacts are required")
+
+    reasons: list[str] = []
+    stars = [int(item.get("engagement", {}).get("stars") or 0) for item in analyses]
+    positive_stars = [value for value in stars if value > 0]
+    star_ratio = (
+        max(positive_stars) / min(positive_stars) if len(positive_stars) == len(stars) else None
+    )
+    if min(stars) < 10:
+        reasons.append("at least one repository has fewer than 10 Stars")
+    elif star_ratio is not None and star_ratio > 10:
+        reasons.append("declared Star counts differ by more than 10x")
+
+    ages = [_repository_age_days(item) for item in analyses]
+    known_ages = [value for value in ages if value is not None]
+    age_ratio = None
+    if len(known_ages) == len(ages) and min(known_ages) > 0:
+        age_ratio = max(known_ages) / min(known_ages)
+        if age_ratio > 4 and max(known_ages) - min(known_ages) > 365:
+            reasons.append("repository ages differ by more than 4x and one year")
+
+    spans = [_observation_span_days(item) for item in analyses]
+    if min(spans) < 14 and max(spans) >= 90:
+        reasons.append("observed Star-history spans are too different for a useful baseline")
+
+    profile_states = {_phase_state(item, "profiles") for item in analyses}
+    profile_completed = [int(item.get("profiles", {}).get("completed") or 0) for item in analyses]
+    if profile_states == {"run"} and min(profile_completed) < 20:
+        reasons.append("at least one profile sample has fewer than 20 completed accounts")
+
+    return {
+        "comparable": not reasons,
+        "reasons": reasons,
+        "diagnostics": {
+            "declared_stars": stars,
+            "star_scale_ratio": round(star_ratio, 2) if star_ratio is not None else None,
+            "repository_age_days": ages,
+            "repository_age_ratio": round(age_ratio, 2) if age_ratio is not None else None,
+            "observed_timeline_span_days": spans,
+            "completed_profile_samples": profile_completed,
+        },
+        "required": (
+            "At least 10 Stars per repository, no more than 10x Star-scale difference, broadly "
+            "similar repository age and observed-history span, and at least 20 completed profiles "
+            "when profile analysis ran."
         ),
     }
 
@@ -141,6 +211,7 @@ def build_repository_comparison(analyses: list[dict[str, Any]]) -> dict[str, Any
     if not compatibility["comparable"]:
         raise ValueError("Artifacts are not comparable: " + "; ".join(compatibility["reasons"]))
 
+    analytical = analytical_comparability(analyses)
     repositories = []
     seen: set[str] = set()
     for analysis in analyses:
@@ -183,9 +254,15 @@ def build_repository_comparison(analyses: list[dict[str, Any]]) -> dict[str, Any
         "generated_at": utc_now(),
         "kind": "repository_comparison",
         "compatibility": compatibility,
+        "analytical_comparability": analytical,
         "repositories": repositories,
         "interpretation": (
             "A matched descriptive comparison; it is not a popularity ranking or attribution."
+            if analytical["comparable"]
+            else (
+                "Collection is matched, but these repositories are not a meaningful analytical "
+                "baseline."
+            )
         ),
     }
 
@@ -195,6 +272,7 @@ def _percent(value: float | None) -> str:
 
 
 def render_repository_comparison(comparison: dict[str, Any]) -> str:
+    analytical = comparison["analytical_comparability"]
     lines = [
         "# GitHub Metric Audit — Matched Repository Comparison",
         "",
@@ -203,15 +281,31 @@ def render_repository_comparison(comparison: dict[str, Any]) -> str:
         "",
         "## Compatibility",
         "",
-        "**Comparable: yes.** Inputs use matched methodology, depth, phase availability, and "
-        "bounded coverage differences.",
+        "**Collection-compatible: yes.** Inputs use matched methodology, depth, phase "
+        "availability, and bounded coverage differences.",
         "",
-        "## Observations",
+        f"**Analytically comparable: {'yes' if analytical['comparable'] else 'no'}.**",
         "",
-        "| Repository | Stars | Coverage | Evidence | Burst share | Max 30m | Issues/star | "
-        "Forks/star | Network | Issue/Fork |",
-        "|---|---:|---:|---|---:|---:|---:|---:|---|---|",
     ]
+    if analytical["reasons"]:
+        lines.extend(f"- {reason}" for reason in analytical["reasons"])
+        lines.extend(
+            [
+                "",
+                "The table below is retained for transparent aggregate inspection, but it must "
+                "not be presented as a valid repository baseline.",
+                "",
+            ]
+        )
+    lines.extend(
+        [
+            "## Observations",
+            "",
+            "| Repository | Stars | Coverage | Evidence | Burst share | Max 30m | Issues/star | "
+            "Forks/star | Network | Issue/Fork |",
+            "|---|---:|---:|---|---:|---:|---:|---:|---|---|",
+        ]
+    )
     for row in comparison["repositories"]:
         engagement = row["engagement"]
         timing = row["timing"]

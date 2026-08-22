@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from github_metric_auditor.github import (
+    APIError,
     RateLimitError,
     _endpoint_count,
     _minimal_contributor,
@@ -66,6 +67,7 @@ def test_minimal_profile_discards_unneeded_text() -> None:
             "bio": "Personal biography",
             "location": "Personal location",
             "blog": "https://example.test",
+            "type": "User",
             "created_at": "2020-01-01T00:00:00Z",
             "public_repos": 1,
             "public_gists": 2,
@@ -75,6 +77,7 @@ def test_minimal_profile_discards_unneeded_text() -> None:
     )
 
     assert profile == {
+        "type": "User",
         "created_at": "2020-01-01T00:00:00Z",
         "public_repos": 1,
         "public_gists": 2,
@@ -308,6 +311,47 @@ def test_endpoint_count_follows_cursor_pagination() -> None:
 def test_endpoint_count_refuses_cursor_pagination_beyond_budget() -> None:
     with pytest.raises(ValueError, match="increase the community-page budget"):
         _endpoint_count(CursorCountClient(), "/repositories/99/issues", maximum_pages=1)
+
+
+class RestrictedStargazerClient(FakeClient):
+    def get_json(
+        self,
+        endpoint: str,
+        params: dict[str, Any] | None = None,
+        accept: str = "application/vnd.github+json",
+    ) -> tuple[Any, dict[str, str]]:
+        if endpoint.endswith("/stargazers"):
+            raise APIError(404, endpoint, "Not Found")
+        return super().get_json(endpoint, params, accept)
+
+
+def test_restricted_stargazer_list_keeps_metadata_audit_available(tmp_path: Path) -> None:
+    raw, partial = collect_raw(
+        "owner/repo",
+        tmp_path,
+        depth="standard",
+        profile_sample_size=60,
+        network_sample_size=20,
+        seed=7,
+        max_star_pages=10,
+        client=RestrictedStargazerClient(),
+    )
+
+    assert partial.is_file()
+    assert raw["collection"]["star_timeline_availability"] == "restricted"
+    assert raw["star_pages"] == {}
+    assert raw["profile_sample"]["selection"] == []
+    assert raw["network_sample"]["selection"] == []
+    assert raw["errors"] == [
+        {
+            "phase": "stargazers",
+            "status": 404,
+            "meaning": (
+                "GitHub restricts Stargazer-list access to repository admins and collaborators; "
+                "metadata-only analysis remains available."
+            ),
+        }
+    ]
 
 
 class FakeNetworkClient:

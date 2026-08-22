@@ -9,6 +9,10 @@ limit, so authenticated `gh` is recommended for standard audits.
 ## Collection semantics
 
 - Star timestamps require the `application/vnd.github.star+json` media type.
+- GitHub introduced Stargazer-list access restrictions in July 2026: repository admins and
+  collaborators retain access, while an unaffiliated public repository may return 404 for this
+  endpoint even though repository metadata remains available. See GitHub's official
+  [starring endpoint documentation](https://docs.github.com/en/rest/activity/starring).
 - Watchers use `subscribers_count`; `watchers_count` is historically an alias for Stars.
 - The Issues REST endpoint includes pull requests.
 - Stargazer pages are checkpointed after each successful request.
@@ -30,13 +34,15 @@ rerun the identical command after reset. Do not loop or sleep for long periods i
 Transient network and 5xx failures receive short bounded retries.
 
 If the repository was renamed, the checkpoint belongs to the original input. Start a new output
-directory or explicitly use `--restart`. A 404 may mean private, missing, or inaccessible; do not
-claim deletion without corroboration.
+directory or explicitly use `--restart`. A repository-metadata 404 may mean private, missing, or
+inaccessible; do not claim deletion without corroboration. A Stargazer-list-only 404 is recorded as
+`restricted`, not repository deletion. Metadata/community collection continues and Star timeline,
+profile, and network analysis remain unavailable.
 
 ## Coverage
 
 For repositories larger than the configured page cap, the engine selects pages across the timeline.
-Timeline coverage below 80% forces `insufficient` evidence in methodology `0.4`, even if sampled
+Timeline coverage below 80% forces `insufficient` evidence in methodology `0.6`, even if sampled
 pages look unusual. Raise the cap or use a later network method before making a stronger inference.
 An Issue/Fork stream with at least eight declared events also requires 80% page coverage before it
 can contribute a consistency signal.
