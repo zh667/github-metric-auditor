@@ -3,19 +3,23 @@
 All JSON files are UTF-8 and use explicit `schema_version`, `software_version`, and
 `methodology_version` fields where applicable.
 
-Methodology `0.5` writes raw and analysis schema `1.3`. The analyzer accepts older evidence that
+Methodology `0.6` writes raw and analysis schema `1.4`. The analyzer accepts older evidence that
 lacks `network_sample`, `issue_pages`, `pull_pages`, `contributor_pages`, or `fork_pages` and records
 those phases as `not_run`.
 
 ## raw.json
 
 Contains sanitized repository metadata, community counts, GitHub releases, timestamped Stargazer
-pages, minimal numeric/boolean profile observations, bounded public Star-history events,
+pages, minimal account-type/numeric/boolean profile observations, bounded public Star-history events,
 privacy-minimized Issue descriptors, minimal pull-request/contributor/Fork metadata, collection
 options, progress, and
 collection errors. It may contain public GitHub usernames, co-starred repository names, and Issue
 title fingerprints. It never contains Issue titles/bodies, profile text, a credential, or a request
 authorization header.
+
+`collection.star_timeline_availability` distinguishes available collection from GitHub's
+admin/collaborator restriction. A restricted result retains the public declared count but contains
+no inferred Star identities or timestamps.
 
 `raw.partial.json` has the same evolving structure and is safe to resume. A successful artifact write
 renames the evidence into `raw.json` and removes the partial file.
@@ -27,7 +31,8 @@ Contains:
 - `coverage`: declared and collected Star counts, completeness, external-attribution state;
 - `engagement`: counts and descriptive ratios;
 - `timing`: daily series, robust baseline, threshold, and burst observations;
-- `profiles`: overall and burst/baseline aggregate rates with Wilson intervals;
+- `profiles`: sampling design, overall and burst/baseline account-type rates, numeric distributions,
+  correlated activity indicators, and Wilson intervals;
 - `network`: cohort coverage, truncation, background-adjusted repository aggregates, and signal;
 - `community_consistency`: Issue/Fork coverage, aggregate descriptors, cross-cohort overlap, and
   one calibrated evidence-family result;
@@ -50,9 +55,11 @@ primary artifacts. Verify these hashes before treating a copied report and raw e
 
 ## comparison.json
 
-Contains only aggregate rows from two or more compatible `analysis.json` artifacts. Compatibility
-requires matched methodology, depth, completeness class, signal availability, and bounded coverage
-differences. Its companion report is aggregate and its manifest hashes every source analysis.
+Contains only aggregate rows from two or more collection-compatible `analysis.json` artifacts.
+Collection compatibility requires matched methodology, depth, completeness class, signal
+availability, and bounded coverage differences. `analytical_comparability` separately records
+minimum-evidence, scale, age, history-span, and profile-sample gates. Its companion report is
+aggregate and its manifest hashes every source analysis.
 
 ## diff.json and changes.local.json
 

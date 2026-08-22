@@ -1,7 +1,7 @@
 # Methodology
 
-Methodology version `0.5` adds aggregate Issue/pull-request author provenance and contributor
-concentration. The version changes whenever report interpretation changes.
+Methodology version `0.6` adds richer stratified profile summaries and a separate analytical
+comparison gate. The version changes whenever report interpretation changes.
 
 ## Data completeness first
 
@@ -9,10 +9,16 @@ A report states the number of stars declared by GitHub, the number of timestampe
 
 Incomplete evidence cannot produce a strong conclusion.
 
+GitHub's July 2026 Stargazer-list restriction means an unaffiliated public repository can expose a
+declared Star count while withholding Star identities and timestamps. The collector records this as
+`restricted`, continues metadata/community phases, and forces Star evidence to `insufficient`; it
+never interprets the empty timeline as zero Stars.
+
 ## Sampling
 
 - Small repositories prefer a complete star timeline.
-- Account profiles use deterministic time-stratified sampling.
+- Account profiles use a recorded seed, split burst and baseline strata when possible, and use
+  time-stratified baseline buckets rather than a first-page sample.
 - A qualifying 30-minute microburst supplies the target network cohort. A deterministic,
   same-size sample outside all qualifying windows supplies the background cohort.
 - Network collection uses only the most recent public Star-history page per selected account and
@@ -38,6 +44,8 @@ Incomplete evidence cannot produce a strong conclusion.
   never increase the anomaly-evidence level on their own.
 - Proportions include Wilson intervals when the sample supports them.
 - Related profile fields are reported as one signal family instead of repeatedly adding independent points.
+- Profile output includes aggregate account types and numeric age/repository/follower distributions;
+  no profile text or account identifiers enter analysis JSON or Markdown.
 - Deleted or unavailable accounts are `unknown`, not automatically fraudulent.
 - The auditor reports evidence families and does not estimate an exact fake-star count.
 

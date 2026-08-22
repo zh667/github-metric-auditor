@@ -51,6 +51,8 @@ Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
 5. If collection stops at a GitHub rate limit, preserve `raw.partial.json`, report the reset time if
    provided, and rerun the same command later. It resumes completed pages, profiles, and account
    histories and Issue/pull-request/contributor/Fork pages.
+   If only the Stargazer list returns 404 for an otherwise public repository, treat the Star phase
+   as GitHub access-restricted, continue metadata/community analysis, and do not call it zero Stars.
 6. Inspect `manifest.json`, `analysis.json`, and `report.md`. Lead with coverage and omitted signals
    before discussing the evidence level.
 7. If burst days exist and browsing is available, search the repository name plus each burst date
@@ -61,8 +63,9 @@ Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
    explanation, coverage, limitations, and what additional evidence would change the conclusion.
    Link the local Markdown report and machine-readable artifacts when useful.
 
-For multiple repositories, audit them at matching depth and budgets, then use `compare`. Do not
-manually compare mismatched reports after the command rejects their coverage contract. For changes
+For multiple repositories, audit them at matching depth and budgets, then use `compare`. Require
+both collection compatibility and analytical comparability before treating one repository as a
+baseline. Do not manually compare mismatched reports after the command rejects their coverage contract. For changes
 over time, use `diff` with two completed raw artifacts or `monitor` to append one explicit read-only
 snapshot. Keep `changes.local.json` private because it contains account identifiers. Do not create a
 schedule unless the user separately asks for recurring monitoring.

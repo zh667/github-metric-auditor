@@ -21,10 +21,11 @@ densest 30-minute window.
 
 ## Public profile aggregates
 
-The standard audit calculates account age at Star time, public repositories, gists, followers,
-following, profile text presence, and rolling account-creation clusters. These fields are correlated,
-so they form a small number of evidence families. A quiet, new, or minimal account is not by itself
-evidence of automation.
+The standard audit calculates account type, account age at Star time, public repositories, gists,
+followers, following, profile-text presence, numeric distributions, and rolling account-creation
+clusters. Sampling is seeded and labels burst and time-stratified baseline completion separately.
+These fields are correlated, so they form a small number of evidence families. A quiet, new, bot,
+organization, or minimal account is not by itself evidence of automation.
 
 ## Burst-versus-baseline contrast
 
@@ -64,6 +65,6 @@ audience size.
 
 ## Deferred evidence
 
-Methodology `0.3` does not collect full multi-page account graphs, Issue comments or semantic text,
+Methodology `0.6` does not collect full multi-page account graphs, Issue comments or semantic text,
 Fork commit authorship, Star removals, historical snapshots, or paid-service transaction evidence.
 Do not imply those checks ran.

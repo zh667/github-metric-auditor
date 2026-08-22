@@ -228,6 +228,61 @@ def _maximum_creation_cluster(created: list[datetime]) -> dict[str, Any] | None:
     }
 
 
+def _numeric_distribution(values: list[int]) -> dict[str, Any]:
+    if not values:
+        return {
+            "known": 0,
+            "minimum": None,
+            "p25": None,
+            "median": None,
+            "p75": None,
+            "maximum": None,
+        }
+    ordered = sorted(values)
+
+    def percentile(fraction: float) -> float:
+        position = (len(ordered) - 1) * fraction
+        lower = math.floor(position)
+        upper = math.ceil(position)
+        if lower == upper:
+            return float(ordered[lower])
+        return ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
+
+    return {
+        "known": len(ordered),
+        "minimum": ordered[0],
+        "p25": round(percentile(0.25), 1),
+        "median": round(percentile(0.5), 1),
+        "p75": round(percentile(0.75), 1),
+        "maximum": ordered[-1],
+    }
+
+
+def _profile_sampling_summary(raw: dict[str, Any]) -> dict[str, Any]:
+    sample = raw.get("profile_sample", {})
+    selection = sample.get("selection", [])
+    results = sample.get("results", {})
+    strata: dict[str, dict[str, int | float | None]] = {}
+    for stratum in ("burst", "baseline"):
+        selected = sum(item.get("stratum") == stratum for item in selection)
+        completed = sum(
+            entry.get("stratum") == stratum and entry.get("status") == "ok"
+            for entry in results.values()
+        )
+        strata[stratum] = {
+            "selected": selected,
+            "completed": completed,
+            "completion_rate": round(completed / selected, 4) if selected else None,
+        }
+    return {
+        "method": "seeded-burst-and-time-stratified",
+        "seed": raw.get("collection", {}).get("sample_seed"),
+        "target": int(raw.get("collection", {}).get("profile_sample_target") or 0),
+        "selected": len(selection),
+        "strata": strata,
+    }
+
+
 def _profile_rows(raw: dict[str, Any], stratum: str | None = None) -> list[dict[str, Any]]:
     rows = []
     results = raw.get("profile_sample", {}).get("results", {})
@@ -251,10 +306,20 @@ def summarize_profiles(rows: list[dict[str, Any]]) -> dict[str, Any]:
     low_activity = 0
     ghost = 0
     ages: list[int] = []
+    repository_counts: list[int] = []
+    follower_counts: list[int] = []
     created_dates: list[datetime] = []
+    account_types: Counter[str] = Counter()
 
     for entry in rows:
         profile = entry["profile"]
+        raw_type = str(profile.get("type") or "unknown").casefold()
+        account_type = {
+            "user": "user",
+            "bot": "bot",
+            "organization": "organization",
+        }.get(raw_type, "unknown")
+        account_types[account_type] += 1
         created = parse_timestamp(profile.get("created_at"))
         starred = parse_timestamp(entry.get("starred_at"))
         if created is not None:
@@ -271,6 +336,8 @@ def summarize_profiles(rows: list[dict[str, Any]]) -> dict[str, Any]:
         following = int(profile.get("following") or 0)
         gists = int(profile.get("public_gists") or 0)
         has_bio = bool(profile.get("has_bio", bool(str(profile.get("bio") or "").strip())))
+        repository_counts.append(repos)
+        follower_counts.append(followers)
         zero_repos += int(repos == 0)
         zero_followers += int(followers == 0)
         zero_following += int(following == 0)
@@ -281,8 +348,15 @@ def summarize_profiles(rows: list[dict[str, Any]]) -> dict[str, Any]:
     age_total = len(ages)
     return {
         "sample_size": total,
+        "account_types": {
+            account_type: _metric(account_types[account_type], total)
+            for account_type in ("user", "bot", "organization", "unknown")
+        },
         "account_age_known": age_total,
         "median_account_age_days": round(statistics.median(ages), 1) if ages else None,
+        "account_age_days": _numeric_distribution(ages),
+        "public_repositories": _numeric_distribution(repository_counts),
+        "followers": _numeric_distribution(follower_counts),
         "same_day_accounts": _metric(same_day, age_total),
         "new_accounts_7d": _metric(new_7d, age_total),
         "new_accounts_30d": _metric(new_30d, age_total),
@@ -452,6 +526,7 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
         "completion_rate": (
             round(completed_profiles / requested_profiles, 4) if requested_profiles else None
         ),
+        "sampling": _profile_sampling_summary(raw),
         "overall": summarize_profiles(_profile_rows(raw)),
         "burst": summarize_profiles(_profile_rows(raw, "burst")),
         "baseline": summarize_profiles(_profile_rows(raw, "baseline")),
@@ -531,6 +606,12 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
             f"Star timeline coverage is {timeline_coverage:.1%}; uncollected pages may contain "
             "bursts."
         )
+    if raw.get("collection", {}).get("star_timeline_availability") == "restricted":
+        limitations.append(
+            "GitHub restricted the Stargazer listing because the authenticated account is not a "
+            "repository admin or collaborator; timing, profile, and Star-network analysis did "
+            "not run."
+        )
     if depth != "triage" and requested_profiles and completed_profiles < requested_profiles:
         limitations.append(
             f"Only {completed_profiles}/{requested_profiles} selected profiles were available."
@@ -596,6 +677,9 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
             "collected_timestamped_stars": collected_stars,
             "timeline_coverage": round(timeline_coverage, 4),
             "data_completeness": completeness,
+            "star_timeline_availability": raw.get("collection", {}).get(
+                "star_timeline_availability", "unknown"
+            ),
             "external_event_attribution": raw.get("collection", {}).get(
                 "external_event_attribution", "not_checked"
             ),

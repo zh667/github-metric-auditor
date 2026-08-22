@@ -47,7 +47,7 @@
 
 ## Milestone 6 — Pre-1.0 calibration and operations
 
-- stratified Star-account profile summaries and analytical comparison gates;
+- [x] stratified Star-account profile summaries and analytical comparison gates;
 - structured external-event evidence and artifact verification/planning tools.
 
 ## Milestone 7 — 1.0 stabilization

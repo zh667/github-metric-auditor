@@ -1,6 +1,6 @@
 # Methodology
 
-Methodology version `0.5` is an exploratory Star, network, Issue/Fork, and participation audit, not a trained fraud
+Methodology version `0.6` is an exploratory Star, network, Issue/Fork, and participation audit, not a trained fraud
 classifier.
 
 ## Order of operations
@@ -25,8 +25,8 @@ classifier.
 - Bounded collection samples evenly spaced pages across the full timeline; it never treats the
   first page as representative.
 - Profile sampling is deterministic from a recorded seed and represents burst and baseline periods.
-- Profile rates include Wilson 95% intervals. Deleted or unavailable profiles are unknown rather
-  than suspicious.
+- Profile rates include Wilson 95% intervals plus aggregate account-type and age/repository/follower
+  distributions. Deleted or unavailable profiles are unknown rather than suspicious.
 - Network cohorts are deterministic from the recorded seed. Each selected account contributes only
   its most recent public Star-history page, and truncation is reported.
 - Issue, pull-request, contributor, and Fork pages are deterministic, independently capped, and
@@ -38,7 +38,7 @@ classifier.
 - `insufficient`: declared Stars, collected Stars, or timeline coverage cannot support inference.
 - `low`: no multi-family anomaly crossed the exploratory rules.
 - `moderate`: at least two independent evidence families cross the exploratory rules.
-- `high`: intentionally unavailable in methodology `0.5`.
+- `high`: intentionally unavailable in methodology `0.6`.
 
 The level describes evidence of anomalous interaction patterns. It does not describe repository
 quality and does not attribute behavior to a repository owner.

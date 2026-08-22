@@ -51,6 +51,19 @@ def test_analysis_separates_coverage_and_evidence(synthetic_raw: dict) -> None:
         "timing",
         "profile_activity",
     }
+    assert analysis["profiles"]["sampling"] == {
+        "method": "seeded-burst-and-time-stratified",
+        "seed": 12345,
+        "target": 30,
+        "selected": 30,
+        "strata": {
+            "burst": {"selected": 15, "completed": 15, "completion_rate": 1.0},
+            "baseline": {"selected": 15, "completed": 15, "completion_rate": 1.0},
+        },
+    }
+    assert analysis["profiles"]["overall"]["account_types"]["user"]["count"] == 30
+    assert analysis["profiles"]["overall"]["public_repositories"]["median"] == 6.0
+    assert analysis["profiles"]["overall"]["followers"]["p75"] == 8.0
 
 
 def test_incomplete_timeline_cannot_yield_moderate(synthetic_raw: dict) -> None:
@@ -60,3 +73,17 @@ def test_incomplete_timeline_cannot_yield_moderate(synthetic_raw: dict) -> None:
 
     assert analysis["coverage"]["data_completeness"] == "low"
     assert analysis["evidence"]["level"] == "insufficient"
+
+
+def test_restricted_stargazer_access_is_not_treated_as_zero_stars(synthetic_raw: dict) -> None:
+    synthetic_raw["star_pages"] = {}
+    synthetic_raw["profile_sample"] = {"selection": [], "results": {}}
+    synthetic_raw["collection"]["star_timeline_availability"] = "restricted"
+
+    analysis = analyze_raw(synthetic_raw)
+
+    assert analysis["engagement"]["stars"] == 49
+    assert analysis["coverage"]["collected_timestamped_stars"] == 0
+    assert analysis["coverage"]["star_timeline_availability"] == "restricted"
+    assert analysis["evidence"]["level"] == "insufficient"
+    assert any("admin or collaborator" in item for item in analysis["limitations"])

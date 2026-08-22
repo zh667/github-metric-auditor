@@ -11,6 +11,7 @@ from github_metric_auditor.cli import main
 from github_metric_auditor.comparison import (
     build_repository_comparison,
     build_snapshot_diff,
+    render_repository_comparison,
     update_history_index,
     write_snapshot_diff,
 )
@@ -42,6 +43,8 @@ def test_matched_repository_comparison_is_aggregate(synthetic_raw: dict) -> None
     comparison = build_repository_comparison([second, first])
 
     assert comparison["compatibility"]["comparable"] is True
+    assert comparison["compatibility"]["collection_compatible"] is True
+    assert comparison["analytical_comparability"]["comparable"] is True
     assert [row["full_name"] for row in comparison["repositories"]] == [
         "fixture/burst-repository",
         "fixture/second-repository",
@@ -49,6 +52,39 @@ def test_matched_repository_comparison_is_aggregate(synthetic_raw: dict) -> None
     serialized = json.dumps(comparison)
     assert "burst-00" not in serialized
     assert "baseline-00" not in serialized
+
+
+def test_repository_comparison_labels_zero_star_baseline_invalid(synthetic_raw: dict) -> None:
+    first = analyze_raw(synthetic_raw)
+    second = copy.deepcopy(first)
+    second["repository"]["full_name"] = "fixture/zero-star-repository"
+    second["engagement"]["stars"] = 0
+
+    comparison = build_repository_comparison([first, second])
+
+    assert comparison["compatibility"]["collection_compatible"] is True
+    assert comparison["analytical_comparability"]["comparable"] is False
+    assert "fewer than 10 Stars" in comparison["analytical_comparability"]["reasons"][0]
+    report = render_repository_comparison(comparison)
+    assert "Analytically comparable: no" in report
+    assert "must not be presented as a valid repository baseline" in report
+
+
+def test_repository_comparison_rejects_severe_star_scale_as_baseline(
+    synthetic_raw: dict,
+) -> None:
+    first = analyze_raw(synthetic_raw)
+    second = copy.deepcopy(first)
+    second["repository"]["full_name"] = "fixture/large-repository"
+    second["engagement"]["stars"] = 600
+
+    comparison = build_repository_comparison([first, second])
+
+    assert comparison["analytical_comparability"]["comparable"] is False
+    assert (
+        "declared Star counts differ by more than 10x"
+        in comparison["analytical_comparability"]["reasons"]
+    )
 
 
 def test_repository_comparison_rejects_mismatched_depth(synthetic_raw: dict) -> None:
