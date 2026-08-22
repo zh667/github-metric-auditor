@@ -15,6 +15,10 @@ limit, so authenticated `gh` is recommended for standard audits.
 - Profile results are checkpointed individually.
 - Network results request only page 1 (up to 100 events) of each selected account's public Star
   history and are checkpointed individually. A `Link` last page greater than 1 marks truncation.
+- Repository Issues are requested with `state=all`, `sort=created`, and `direction=asc`; entries
+  containing `pull_request` are excluded because GitHub's Issues endpoint returns both types.
+- Repository Forks are requested with `sort=oldest`. Issue and Fork pages use independent,
+  deterministic page plans and are checkpointed page by page.
 
 ## Resuming and failures
 
@@ -29,5 +33,7 @@ claim deletion without corroboration.
 ## Coverage
 
 For repositories larger than the configured page cap, the engine selects pages across the timeline.
-Timeline coverage below 80% forces `insufficient` evidence in methodology `0.2`, even if sampled pages look
+Timeline coverage below 80% forces `insufficient` evidence in methodology `0.3`, even if sampled pages look
 unusual. Raise the cap or use a later network method before making a stronger inference.
+An Issue/Fork stream with at least eight declared events also requires 80% page coverage before it
+can contribute a consistency signal.

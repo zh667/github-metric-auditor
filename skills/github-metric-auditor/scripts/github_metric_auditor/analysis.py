@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from . import ANALYSIS_SCHEMA_VERSION, METHODOLOGY_VERSION, SOFTWARE_VERSION
+from .community import analyze_community
 from .network import analyze_network, detect_microbursts
 from .utils import utc_now
 
@@ -327,7 +328,10 @@ def _profile_rate(summary: dict[str, Any], key: str) -> float | None:
 
 
 def _evidence_families(
-    timing: dict[str, Any], profiles: dict[str, Any], network: dict[str, Any]
+    timing: dict[str, Any],
+    profiles: dict[str, Any],
+    network: dict[str, Any],
+    community_consistency: dict[str, Any],
 ) -> list[dict[str, str]]:
     families: list[dict[str, str]] = []
     bursts = timing["bursts"]
@@ -351,6 +355,15 @@ def _evidence_families(
                 "family": "co_starring_network",
                 "strength": network["strength"],
                 "reason": network["reason"],
+            }
+        )
+
+    if community_consistency.get("strength") in {"moderate", "strong"}:
+        families.append(
+            {
+                "family": "issue_fork_consistency",
+                "strength": community_consistency["strength"],
+                "reason": community_consistency["reason"],
             }
         )
 
@@ -465,7 +478,8 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
     releases = raw.get("releases", [])
     release_correlations = _release_correlations(timing["bursts"], releases)
     network = analyze_network(raw, repository.get("full_name"))
-    families = _evidence_families(timing, profiles, network)
+    community_consistency = analyze_community(raw, timing)
+    families = _evidence_families(timing, profiles, network, community_consistency)
 
     depth = raw.get("collection", {}).get("depth", "unknown")
     if declared_stars < 10 or collected_stars < 10 or timeline_coverage < 0.8:
@@ -481,9 +495,14 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
         for cohort in ("microburst", "baseline")
         if network["requested"][cohort]
     )
+    community_completion_ok = community_consistency["strength"] == "not_run" or all(
+        stream["rate"] is None or stream["rate"] >= 0.9
+        for stream in community_consistency["coverage"].values()
+    )
     if (
         timeline_coverage >= 0.95
         and network_completion_ok
+        and community_completion_ok
         and (
             depth == "triage"
             or profiles["completion_rate"] is None
@@ -524,6 +543,23 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
             "The time-stratified baseline corrects for exposure inside this repository, not a "
             "global GitHub population."
         )
+    if community_consistency["strength"] == "not_run":
+        limitations.append("Issue/Fork consistency collection was not run for this audit.")
+    elif community_consistency["strength"] == "insufficient":
+        limitations.append("Issue/Fork page coverage was insufficient for a calibrated signal.")
+    else:
+        limitations.append(
+            "Issue title fingerprints detect normalized exact matches only; they do not infer "
+            "semantic duplication."
+        )
+        limitations.append(
+            "Title fingerprints are pseudonymous descriptors, not encryption; common titles may "
+            "be guessable, so raw evidence must remain local."
+        )
+        limitations.append(
+            "A later Fork push is repository-level activity and does not identify an author or "
+            "prove independent development."
+        )
 
     return {
         "schema_version": ANALYSIS_SCHEMA_VERSION,
@@ -551,6 +587,7 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
         "timing": timing,
         "profiles": profiles,
         "network": network,
+        "community_consistency": community_consistency,
         "release_correlations": release_correlations,
         "evidence": {
             "level": level,

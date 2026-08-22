@@ -4,6 +4,8 @@
 
 - Public account identifiers may remain in local raw evidence for reproducibility and future graph
   analysis.
+- Issue titles and bodies are discarded during collection. Normalized title fingerprints remain
+  local and must not appear in Markdown or chat answers.
 - Markdown reports and ordinary chat answers use aggregates, not lists of suspected users.
 - Do not upload artifacts, create gists, post Issues, or comment on target repositories unless the
   user separately requests that specific action after reviewing the content.

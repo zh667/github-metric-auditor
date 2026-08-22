@@ -1,6 +1,6 @@
 # Methodology
 
-Methodology version `0.2` adds calibrated sub-hour and co-starring evidence. The version changes
+Methodology version `0.3` adds privacy-minimized Issue/Fork consistency evidence. The version changes
 whenever report interpretation changes.
 
 ## Data completeness first
@@ -17,6 +17,9 @@ Incomplete evidence cannot produce a strong conclusion.
   same-size sample outside all qualifying windows supplies the background cohort.
 - Network collection uses only the most recent public Star-history page per selected account and
   records truncation explicitly.
+- Issue and Fork pages are collected chronologically with independent deterministic page caps.
+- Issue titles become normalized SHA-256 descriptors at collection time; raw titles and bodies are
+  discarded. Pull requests returned by the Issues endpoint are excluded.
 - Burst and non-burst periods are represented separately when possible.
 - The random seed, strata, requested sample, and successful sample are recorded.
 - A non-random first-page sample is never extrapolated to the whole repository.
@@ -27,6 +30,9 @@ Incomplete evidence cannot produce a strong conclusion.
 - Every burst day reports densest inclusive rolling windows at 1, 5, 10, 30, and 60 minutes.
 - Network evidence requires both excess co-starring overlap and excess 30-minute synchrony relative
   to the baseline. High raw overlap with a popular repository is not sufficient.
+- Issue/Fork evidence requires coverage, a concentrated community-event pattern, and overlap with
+  the Star microburst cohort. Low participation, old unanswered Issues, and passive Forks are not
+  independently qualifying signals.
 - Proportions include Wilson intervals when the sample supports them.
 - Related profile fields are reported as one signal family instead of repeatedly adding independent points.
 - Deleted or unavailable accounts are `unknown`, not automatically fraudulent.

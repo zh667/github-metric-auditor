@@ -10,9 +10,8 @@ Please use GitHub private vulnerability reporting when available. Do not include
 
 ## Security boundaries
 
-- The MVP reads public GitHub data only.
+- The auditor reads public GitHub data only.
 - Authentication is obtained from the `GITHUB_TOKEN` environment variable or the authenticated GitHub CLI without logging the token.
 - Reports are stored locally and are not uploaded automatically.
 - Repository inputs are restricted to GitHub repository identifiers and HTTPS GitHub URLs.
 - The tool does not execute code from audited repositories.
-
