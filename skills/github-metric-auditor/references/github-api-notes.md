@@ -13,6 +13,8 @@ limit, so authenticated `gh` is recommended for standard audits.
 - The Issues REST endpoint includes pull requests.
 - Stargazer pages are checkpointed after each successful request.
 - Profile results are checkpointed individually.
+- Network results request only page 1 (up to 100 events) of each selected account's public Star
+  history and are checkpointed individually. A `Link` last page greater than 1 marks truncation.
 
 ## Resuming and failures
 
@@ -27,5 +29,5 @@ claim deletion without corroboration.
 ## Coverage
 
 For repositories larger than the configured page cap, the engine selects pages across the timeline.
-Coverage below 80% forces `insufficient` evidence in methodology `0.1`, even if sampled pages look
+Timeline coverage below 80% forces `insufficient` evidence in methodology `0.2`, even if sampled pages look
 unusual. Raise the cap or use a later network method before making a stronger inference.

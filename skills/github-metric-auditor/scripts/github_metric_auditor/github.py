@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 
 from . import METHODOLOGY_VERSION, RAW_SCHEMA_VERSION, SOFTWARE_VERSION
 from .analysis import detect_bursts, flatten_stargazers, select_profile_sample
+from .network import detect_microbursts, select_network_sample
 from .utils import read_json, stable_seed, utc_now, write_json_atomic
 
 GITHUB_API = "https://api.github.com"
@@ -224,6 +225,7 @@ def _initial_raw(
     repo: str,
     depth: str,
     profile_sample_size: int,
+    network_sample_size: int,
     seed: int,
     max_star_pages: int,
     authenticated: bool,
@@ -238,6 +240,7 @@ def _initial_raw(
         "releases": [],
         "star_pages": {},
         "profile_sample": {"selection": [], "results": {}},
+        "network_sample": {"selection": [], "results": {}},
         "collection": {
             "started_at": utc_now(),
             "completed_at": None,
@@ -245,6 +248,8 @@ def _initial_raw(
             "depth": depth,
             "authenticated": authenticated,
             "profile_sample_target": profile_sample_size,
+            "network_sample_target": network_sample_size,
+            "network_history_page_size": 100,
             "sample_seed": seed,
             "max_star_pages": max_star_pages,
             "star_page_size": 100,
@@ -284,11 +289,23 @@ def _minimal_profile(value: dict[str, Any]) -> dict[str, Any]:
     return profile
 
 
+def _minimal_star_event(value: dict[str, Any]) -> dict[str, Any] | None:
+    repository = value.get("repo")
+    if not isinstance(repository, dict) or not repository.get("full_name"):
+        return None
+    return {
+        "repository": repository.get("full_name"),
+        "starred_at": value.get("starred_at"),
+        "stargazers_count": repository.get("stargazers_count"),
+    }
+
+
 def _validate_checkpoint_options(
     raw: dict[str, Any],
     *,
     depth: str,
     profile_sample_size: int,
+    network_sample_size: int,
     seed: int,
     max_star_pages: int,
 ) -> None:
@@ -296,6 +313,8 @@ def _validate_checkpoint_options(
     requested = {
         "depth": depth,
         "profile_sample_target": profile_sample_size,
+        "network_sample_target": network_sample_size,
+        "network_history_page_size": 100,
         "sample_seed": seed,
         "max_star_pages": max_star_pages,
     }
@@ -316,6 +335,7 @@ def collect_raw(
     profile_sample_size: int,
     seed: int | None,
     max_star_pages: int,
+    network_sample_size: int = 0,
     restart: bool = False,
     client: GitHubClient | None = None,
 ) -> tuple[dict[str, Any], Path]:
@@ -338,6 +358,7 @@ def collect_raw(
             raw,
             depth=depth,
             profile_sample_size=profile_sample_size,
+            network_sample_size=network_sample_size,
             seed=actual_seed,
             max_star_pages=max_star_pages,
         )
@@ -347,6 +368,7 @@ def collect_raw(
             repo,
             depth,
             profile_sample_size,
+            network_sample_size,
             actual_seed,
             max_star_pages,
             github.authenticated,
@@ -430,10 +452,10 @@ def collect_raw(
             )
             _checkpoint(partial_path, raw)
 
-        results = raw["profile_sample"]["results"]
+        profile_results = raw["profile_sample"]["results"]
         for selection in raw["profile_sample"]["selection"]:
             login = selection["login"]
-            if login in results:
+            if login in profile_results:
                 continue
             user_path = quote(login, safe="")
             try:
@@ -441,18 +463,73 @@ def collect_raw(
             except APIError as error:
                 if isinstance(error, RateLimitError):
                     raise
-                results[login] = {
+                profile_results[login] = {
                     **selection,
                     "status": "unavailable" if error.status == 404 else "error",
                     "http_status": error.status,
                     "profile": None,
                 }
             else:
-                results[login] = {
+                profile_results[login] = {
                     **selection,
                     "status": "ok",
                     "http_status": 200,
                     "profile": _minimal_profile(profile),
+                }
+            _checkpoint(partial_path, raw)
+
+    if depth == "standard" and network_sample_size > 0:
+        stargazers = flatten_stargazers(raw)
+        burst_dates = {item["date"] for item in detect_bursts(stargazers)["bursts"]}
+        microbursts = detect_microbursts(stargazers, burst_dates)
+        if not raw["network_sample"]["selection"]:
+            raw["network_sample"]["selection"] = select_network_sample(
+                stargazers, microbursts, network_sample_size, actual_seed
+            )
+            _checkpoint(partial_path, raw)
+
+        network_results = raw["network_sample"]["results"]
+        for selection in raw["network_sample"]["selection"]:
+            login = selection["login"]
+            if login in network_results:
+                continue
+            user_path = quote(login, safe="")
+            try:
+                events, headers = github.get_json(
+                    f"/users/{user_path}/starred",
+                    {"per_page": 100, "page": 1},
+                    accept="application/vnd.github.star+json",
+                )
+            except APIError as error:
+                if isinstance(error, RateLimitError):
+                    raise
+                network_results[login] = {
+                    **selection,
+                    "status": "unavailable" if error.status == 404 else "error",
+                    "http_status": error.status,
+                    "events": [],
+                    "returned_count": 0,
+                    "total_pages": None,
+                    "truncated": None,
+                }
+            else:
+                total_pages = _last_page(headers.get("Link"))
+                if total_pages is None:
+                    total_pages = 1 if events else 0
+                minimal_events = [
+                    minimal
+                    for event in events
+                    if isinstance(event, dict)
+                    and (minimal := _minimal_star_event(event)) is not None
+                ]
+                network_results[login] = {
+                    **selection,
+                    "status": "ok",
+                    "http_status": 200,
+                    "events": minimal_events,
+                    "returned_count": len(minimal_events),
+                    "total_pages": total_pages,
+                    "truncated": total_pages > 1,
                 }
             _checkpoint(partial_path, raw)
 

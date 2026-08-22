@@ -13,10 +13,12 @@
 
 ## Milestone 2 — Network analysis
 
-- co-starred repository overlap;
-- timing overlap and lockstep groups;
-- popular-repository background correction;
-- calibrated evidence rules and holdout evaluation.
+- [x] 1/5/10/30/60-minute concentration on daily burst candidates;
+- [x] deterministic microburst and same-size time-stratified baseline cohorts;
+- [x] resumable, bounded public Star-history collection;
+- [x] co-starred repository overlap and 30-minute synchrony;
+- [x] popular-repository background correction;
+- [x] calibrated evidence rules, controls, and a holdout fixture.
 
 ## Milestone 3 — Issue and Fork consistency
 
@@ -31,4 +33,3 @@
 - snapshot history;
 - added and removed stars;
 - a separate monitor Skill only if recurring use is validated.
-

@@ -1,6 +1,7 @@
 # Methodology
 
-Methodology version starts at `0.1` for the MVP and changes whenever the interpretation of a report changes.
+Methodology version `0.2` adds calibrated sub-hour and co-starring evidence. The version changes
+whenever report interpretation changes.
 
 ## Data completeness first
 
@@ -12,6 +13,10 @@ Incomplete evidence cannot produce a strong conclusion.
 
 - Small repositories prefer a complete star timeline.
 - Account profiles use deterministic time-stratified sampling.
+- A qualifying 30-minute microburst supplies the target network cohort. A deterministic,
+  same-size sample outside all qualifying windows supplies the background cohort.
+- Network collection uses only the most recent public Star-history page per selected account and
+  records truncation explicitly.
 - Burst and non-burst periods are represented separately when possible.
 - The random seed, strata, requested sample, and successful sample are recorded.
 - A non-random first-page sample is never extrapolated to the whole repository.
@@ -19,10 +24,13 @@ Incomplete evidence cannot produce a strong conclusion.
 ## Statistical treatment
 
 - Timing anomalies use robust statistics such as the median and median absolute deviation.
+- Every burst day reports densest inclusive rolling windows at 1, 5, 10, 30, and 60 minutes.
+- Network evidence requires both excess co-starring overlap and excess 30-minute synchrony relative
+  to the baseline. High raw overlap with a popular repository is not sufficient.
 - Proportions include Wilson intervals when the sample supports them.
 - Related profile fields are reported as one signal family instead of repeatedly adding independent points.
 - Deleted or unavailable accounts are `unknown`, not automatically fraudulent.
-- The MVP reports evidence families and does not estimate an exact fake-star count.
+- The auditor reports evidence families and does not estimate an exact fake-star count.
 
 ## Alternative explanations
 
@@ -38,4 +46,3 @@ If web search is unavailable, external attribution is `not_checked`, not “none
 - `high`: reserved for later calibrated methods with strong timing, profile, network, and alternative-explanation coverage.
 
 These levels describe anomalous interaction evidence, not owner intent.
-
