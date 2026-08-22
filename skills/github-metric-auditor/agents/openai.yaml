@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub Metric Auditor"
+  short_description: "Audit suspicious GitHub metrics with reproducible evidence"
+  default_prompt: "Use $github-metric-auditor to audit a public GitHub repository for anomalous star activity."

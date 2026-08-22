@@ -1,0 +1,84 @@
+---
+name: github-metric-auditor
+description: Audit a public GitHub repository for suspicious or inconsistent Star activity using reproducible evidence, coverage checks, and calibrated language. Use when a user asks whether GitHub Stars look manipulated, fake, bought, anomalous, or inconsistent with Issues, Forks, and contributors; do not use for ordinary popularity rankings or code-quality reviews.
+---
+
+# GitHub Metric Auditor
+
+Produce an evidence-first audit without accusing repository owners or individual users. Use the
+bundled deterministic engine for collection and calculations, then add dated external-event
+research when web access is available.
+
+## Non-negotiable boundaries
+
+- Audit public data read-only. Never comment on, report, follow, star, or otherwise mutate a target.
+- Treat unusual interactions as observations about the data, not proof of owner intent.
+- Never estimate an exact number of fake Stars with the MVP.
+- Keep usernames in local `raw.json` only. Do not reproduce them in the public-facing answer.
+- Never request or place a GitHub token on the command line. The engine uses `GITHUB_TOKEN`,
+  `GH_TOKEN`, or the authenticated `gh` CLI without serializing credentials.
+- Say `not_checked` when an evidence source was not inspected; do not silently treat it as absent.
+
+Read [methodology.md](references/methodology.md) and
+[privacy-and-language.md](references/privacy-and-language.md) before interpreting results. Read
+[github-api-notes.md](references/github-api-notes.md) when collection fails or rate limits matter.
+Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
+[report-schema.md](references/report-schema.md) when consuming JSON programmatically.
+
+## Workflow
+
+1. Validate that the target is one public repository expressed as `owner/repo` or an HTTPS
+   `github.com/owner/repo` URL.
+2. Use `standard` depth by default. Use `triage` only for a fast initial pass or tight rate limits;
+   it skips profile sampling and cannot support profile-based evidence.
+3. Pick an artifact directory outside the Skill folder. Do not overwrite a completed audit unless
+   the user explicitly wants a rerun.
+4. Run the engine from this Skill directory:
+
+   ```powershell
+   python scripts/ghma.py audit owner/repo --depth standard --output-dir audit-output/owner-repo
+   ```
+
+   On macOS or Linux, use the same command in the current shell. The script requires Python 3.10+
+   and has no third-party runtime dependency.
+5. If collection stops at a GitHub rate limit, preserve `raw.partial.json`, report the reset time if
+   provided, and rerun the same command later. It resumes completed pages and profiles.
+6. Inspect `manifest.json`, `analysis.json`, and `report.md`. Lead with coverage and omitted signals
+   before discussing the evidence level.
+7. If burst days exist and browsing is available, search the repository name plus each burst date
+   for releases, launch posts, Hacker News, Reddit, Product Hunt, conference talks, articles, and
+   major social posts. Prefer primary dated sources. Clearly label an event match as a plausible
+   alternative explanation, not automatic exoneration or confirmation.
+8. Deliver a concise finding with the evidence level, strongest observations, strongest alternative
+   explanation, coverage, limitations, and what additional evidence would change the conclusion.
+   Link the local Markdown report and machine-readable artifacts when useful.
+
+## Useful commands
+
+Fast triage:
+
+```powershell
+python scripts/ghma.py audit owner/repo --depth triage --output-dir audit-output/owner-repo
+```
+
+Re-analyze preserved evidence after a methodology or renderer update:
+
+```powershell
+python scripts/ghma.py analyze path/to/raw.json --output-dir audit-output/reanalysis
+```
+
+Use `--restart` only to discard a partial checkpoint or overwrite completed artifacts. Use
+`--seed`, `--profile-sample`, and `--max-star-pages` only when the user needs an explicitly bounded
+or repeatable variant; report every override.
+
+## Interpretation contract
+
+Maintain three separate layers:
+
+1. **Observation:** API facts and computed aggregates.
+2. **Inference:** patterns consistent with anomalous or coordinated activity.
+3. **Attribution:** who caused or purchased activity; out of scope without direct evidence.
+
+The MVP emits `insufficient`, `low`, or `moderate`. `high` is reserved for a future calibrated model
+that includes network evidence and validated alternative-explanation coverage. A `low` result does
+not prove interactions are organic, and `moderate` does not prove fraud.

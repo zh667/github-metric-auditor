@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "github-metric-auditor"
+version = "0.1.0"
+description = "Evidence-first, reproducible audits of suspicious GitHub repository metrics."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+authors = [{name = "zh667"}]
+keywords = ["github", "stars", "anomaly-detection", "osint", "codex-skill"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+ghma = "github_metric_auditor.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/zh667/github-metric-auditor"
+Repository = "https://github.com/zh667/github-metric-auditor"
+Issues = "https://github.com/zh667/github-metric-auditor/issues"
+
+[tool.setuptools]
+package-dir = {"" = "skills/github-metric-auditor/scripts"}
+
+[tool.setuptools.packages.find]
+where = ["skills/github-metric-auditor/scripts"]
+include = ["github_metric_auditor*"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+pythonpath = ["skills/github-metric-auditor/scripts"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+

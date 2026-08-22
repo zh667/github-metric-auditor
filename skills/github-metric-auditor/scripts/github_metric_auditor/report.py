@@ -1,0 +1,281 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from . import METHODOLOGY_VERSION, SOFTWARE_VERSION
+from .analysis import analyze_raw
+from .utils import sha256_file, utc_now, write_json_atomic, write_text_atomic
+
+
+def _percent(value: float | None) -> str:
+    return "N/A" if value is None else f"{value:.1%}"
+
+
+def _number(value: float | int | None) -> str:
+    if value is None:
+        return "N/A"
+    if isinstance(value, float):
+        return f"{value:.4f}"
+    return f"{value:,}"
+
+
+def _metric_value(metric: dict[str, Any]) -> str:
+    rate = metric.get("rate")
+    interval = metric.get("wilson95")
+    if rate is None:
+        return "N/A"
+    if interval:
+        return f"{rate:.1%} (95% CI {interval[0]:.1%}–{interval[1]:.1%})"
+    return f"{rate:.1%}"
+
+
+def render_markdown(analysis: dict[str, Any]) -> str:
+    repository = analysis["repository"]
+    coverage = analysis["coverage"]
+    engagement = analysis["engagement"]
+    timing = analysis["timing"]
+    profiles = analysis["profiles"]
+    evidence = analysis["evidence"]
+
+    lines = [
+        f"# GitHub Metric Audit: {repository.get('full_name')}",
+        "",
+        f"> Generated {analysis['analyzed_at']} by GitHub Metric Auditor "
+        f"{analysis['software_version']} (methodology {analysis['methodology_version']}).",
+        "",
+        "## Verdict",
+        "",
+        f"**Anomaly evidence: `{evidence['level']}`.** "
+        "This level describes interaction patterns, not repository-owner intent.",
+        "",
+        "## Data coverage",
+        "",
+        "| Item | Value |",
+        "|---|---:|",
+        f"| Analysis depth | {analysis['depth']} |",
+        f"| Declared stars | {_number(coverage['declared_stars'])} |",
+        f"| Timestamped stars collected | {_number(coverage['collected_timestamped_stars'])} |",
+        f"| Timeline coverage | {_percent(coverage['timeline_coverage'])} |",
+        f"| Data completeness | {coverage['data_completeness']} |",
+        f"| External event attribution | {coverage['external_event_attribution']} |",
+        "",
+        "## Observation — repository metrics",
+        "",
+        "GitHub's `subscribers_count` is used for watchers. Issue and pull-request totals are "
+        "separated because GitHub's Issues endpoint includes pull requests.",
+        "",
+        "| Metric | Count | Per star |",
+        "|---|---:|---:|",
+        f"| Stars | {_number(engagement['stars'])} | — |",
+        f"| Forks | {_number(engagement['forks'])} | {_number(engagement['forks_per_star'])} |",
+        f"| Subscribers | {_number(engagement['subscribers'])} | "
+        f"{_number(engagement['subscribers_per_star'])} |",
+        f"| Issues | {_number(engagement['issues'])} | {_number(engagement['issues_per_star'])} |",
+        f"| Pull requests | {_number(engagement['pull_requests'])} | "
+        f"{_number(engagement['pull_requests_per_star'])} |",
+        f"| Contributors | {_number(engagement['contributors'])} | "
+        f"{_number(engagement['contributors_per_star'])} |",
+        "",
+        "These ratios are observations. The MVP does not apply one universal healthy range across "
+        "different repository types.",
+        "",
+        "## Observation — star timing",
+        "",
+        f"Daily median: **{timing['baseline_median']}**; MAD: "
+        f"**{timing['median_absolute_deviation']}**; provisional burst threshold: "
+        f"**{timing['threshold'] if timing['threshold'] is not None else 'N/A'}**.",
+        "",
+    ]
+
+    if timing["bursts"]:
+        lines.extend(
+            [
+                "| Burst date | Stars | Ratio to median | Interval CV |",
+                "|---|---:|---:|---:|",
+            ]
+        )
+        for burst in timing["bursts"]:
+            cv = "N/A" if burst["interval_cv"] is None else f"{burst['interval_cv']:.4f}"
+            lines.append(
+                f"| {burst['date']} | {burst['count']} | {burst['ratio_to_median']:.2f}x | {cv} |"
+            )
+        lines.extend(
+            [
+                "",
+                f"Burst days contain **{timing['burst_star_count']}** collected stars "
+                f"({_percent(timing['burst_share'])}).",
+                "",
+            ]
+        )
+    else:
+        lines.extend(["No burst day crossed the provisional robust threshold.", ""])
+
+    daily = timing["daily_counts"]
+    if len(daily) <= 90:
+        lines.extend(["### Daily timeline", "", "| Date | Stars |", "|---|---:|"])
+        lines.extend(f"| {item['date']} | {item['count']} |" for item in daily)
+        lines.append("")
+    else:
+        lines.extend(
+            [
+                "The daily series contains more than 90 rows and is retained in `analysis.json`; "
+                "the Markdown report shows burst days only.",
+                "",
+            ]
+        )
+
+    lines.extend(
+        [
+            "## Observation — sampled profiles",
+            "",
+            f"Requested: **{profiles['requested']}**; completed: **{profiles['completed']}**; "
+            f"completion: **{_percent(profiles['completion_rate'])}**.",
+            "",
+            "| Indicator | Overall | Burst stratum | Baseline stratum |",
+            "|---|---:|---:|---:|",
+        ]
+    )
+    metric_labels = (
+        ("same_day_accounts", "Created on star day"),
+        ("new_accounts_7d", "At most 7 days old when starring"),
+        ("zero_public_repos", "Zero public repositories"),
+        ("low_activity_accounts", "Low public activity"),
+        ("ghost_accounts", "Ghost profile combination"),
+    )
+    for key, label in metric_labels:
+        lines.append(
+            f"| {label} | {_metric_value(profiles['overall'][key])} | "
+            f"{_metric_value(profiles['burst'][key])} | "
+            f"{_metric_value(profiles['baseline'][key])} |"
+        )
+    lines.append("")
+
+    cluster = profiles["overall"].get("maximum_14d_creation_cluster")
+    if cluster:
+        lines.extend(
+            [
+                f"Largest rolling 14-day creation cluster: **{cluster['count']} / "
+                f"{cluster['known_creation_dates']} ({_percent(cluster['share'])})**, "
+                f"from {cluster['start']} through {cluster['end']}.",
+                "",
+            ]
+        )
+
+    lines.extend(["## Inference — evidence families", ""])
+    if evidence["families"]:
+        lines.extend(["| Family | Strength | Reason |", "|---|---|---|"])
+        for family in evidence["families"]:
+            lines.append(f"| {family['family']} | {family['strength']} | {family['reason']} |")
+        lines.append("")
+    else:
+        lines.extend(
+            [
+                "No evidence family crossed the provisional MVP criteria. This is not proof that "
+                "all interactions are organic.",
+                "",
+            ]
+        )
+
+    lines.extend(["## Release correlations", ""])
+    matched_releases = []
+    for correlation in analysis["release_correlations"]:
+        for release in correlation["matching_releases"]:
+            matched_releases.append((correlation["burst_date"], release))
+    if matched_releases:
+        lines.extend(
+            [
+                "| Burst date | Release | Published | Days before burst |",
+                "|---|---|---|---:|",
+            ]
+        )
+        for burst_date, release in matched_releases:
+            label = release.get("name") or release.get("tag") or "Unnamed release"
+            lines.append(
+                f"| {burst_date} | {label} | {release['published_at']} | "
+                f"{release['days_before_burst']} |"
+            )
+        lines.append("")
+        alternative = (
+            "A nearby release is a plausible alternative explanation for at least one burst."
+        )
+    elif timing["bursts"]:
+        alternative = (
+            "No GitHub release was found in the preceding seven days. External launch, community, "
+            "media, and social events still require web research."
+        )
+    else:
+        alternative = "No detected burst currently requires an event explanation."
+
+    lines.extend(
+        [
+            "## Strongest alternative explanation",
+            "",
+            alternative,
+            "",
+            "## Limitations",
+            "",
+        ]
+    )
+    lines.extend(f"- {item}" for item in analysis["limitations"])
+    lines.extend(
+        [
+            "",
+            "## What would change this interpretation",
+            "",
+            "- A dated launch, article, conference talk, social post, or community discussion that "
+            "matches a burst.",
+            "- Higher timeline or profile coverage if the current collection is incomplete.",
+            "- Co-starring network evidence showing natural diversity or coordinated overlap.",
+            "",
+            "## Attribution boundary",
+            "",
+            "This report identifies statistical patterns in public interactions. It does not "
+            "prove that a repository owner purchased, requested, or controlled those interactions. "
+            "Repositories can receive unusual or unwanted artificial activity without the "
+            "owner's involvement.",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def write_artifacts(
+    raw: dict[str, Any], output_dir: Path, partial_path: Path | None = None
+) -> dict[str, Path]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    raw_path = output_dir / "raw.json"
+    analysis_path = output_dir / "analysis.json"
+    report_path = output_dir / "report.md"
+    manifest_path = output_dir / "manifest.json"
+
+    write_json_atomic(raw_path, raw)
+    analysis = analyze_raw(raw)
+    write_json_atomic(analysis_path, analysis)
+    write_text_atomic(report_path, render_markdown(analysis))
+
+    manifest = {
+        "schema_version": "1.0",
+        "generated_at": utc_now(),
+        "software_version": SOFTWARE_VERSION,
+        "methodology_version": METHODOLOGY_VERSION,
+        "repository": analysis["repository"]["full_name"],
+        "sample_seed": raw.get("collection", {}).get("sample_seed"),
+        "coverage": analysis["coverage"],
+        "files": {
+            "raw.json": {"sha256": sha256_file(raw_path)},
+            "analysis.json": {"sha256": sha256_file(analysis_path)},
+            "report.md": {"sha256": sha256_file(report_path)},
+        },
+    }
+    write_json_atomic(manifest_path, manifest)
+
+    if partial_path is not None and partial_path.exists() and partial_path != raw_path:
+        partial_path.unlink()
+
+    return {
+        "raw": raw_path,
+        "analysis": analysis_path,
+        "report": report_path,
+        "manifest": manifest_path,
+    }

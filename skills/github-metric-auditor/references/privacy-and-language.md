@@ -1,0 +1,30 @@
+# Privacy and language
+
+## Data handling
+
+- Public account identifiers may remain in local raw evidence for reproducibility and future graph
+  analysis.
+- Markdown reports and ordinary chat answers use aggregates, not lists of suspected users.
+- Do not upload artifacts, create gists, post Issues, or comment on target repositories unless the
+  user separately requests that specific action after reviewing the content.
+- Never persist access tokens, authorization headers, cookies, email addresses, or private account
+  fields.
+
+## Calibrated wording
+
+Prefer:
+
+- “The collected timeline contains an anomalous burst.”
+- “This pattern is consistent with coordinated or externally driven activity.”
+- “No dated public event was found in the checked sources.”
+- “The evidence is incomplete.”
+
+Avoid:
+
+- “These are fake accounts.”
+- “The owner bought Stars.”
+- “Exactly N Stars are fake.”
+- “No explanation exists” when external-event research was not exhaustive.
+
+Explicitly note that repository owners can receive unwanted artificial activity and that popularity
+metrics do not measure code quality or trustworthiness.
