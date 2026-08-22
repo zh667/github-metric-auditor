@@ -13,7 +13,7 @@ research when web access is available.
 
 - Audit public data read-only. Never comment on, report, follow, star, or otherwise mutate a target.
 - Treat unusual interactions as observations about the data, not proof of owner intent.
-- Never estimate an exact number of fake Stars with the MVP.
+- Never estimate an exact number of fake Stars.
 - Keep usernames in local `raw.json` only. Do not reproduce them in the public-facing answer.
 - Never request or place a GitHub token on the command line. The engine uses `GITHUB_TOKEN`,
   `GH_TOKEN`, or the authenticated `gh` CLI without serializing credentials.
@@ -21,6 +21,8 @@ research when web access is available.
 
 Read [methodology.md](references/methodology.md) and
 [privacy-and-language.md](references/privacy-and-language.md) before interpreting results. Read
+[network-methodology.md](references/network-methodology.md) when a network cohort was collected.
+Read
 [github-api-notes.md](references/github-api-notes.md) when collection fails or rate limits matter.
 Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
 [report-schema.md](references/report-schema.md) when consuming JSON programmatically.
@@ -30,7 +32,7 @@ Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
 1. Validate that the target is one public repository expressed as `owner/repo` or an HTTPS
    `github.com/owner/repo` URL.
 2. Use `standard` depth by default. Use `triage` only for a fast initial pass or tight rate limits;
-   it skips profile sampling and cannot support profile-based evidence.
+   it skips profile and network sampling and cannot support those evidence families.
 3. Pick an artifact directory outside the Skill folder. Do not overwrite a completed audit unless
    the user explicitly wants a rerun.
 4. Run the engine from this Skill directory:
@@ -42,7 +44,8 @@ Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
    On macOS or Linux, use the same command in the current shell. The script requires Python 3.10+
    and has no third-party runtime dependency.
 5. If collection stops at a GitHub rate limit, preserve `raw.partial.json`, report the reset time if
-   provided, and rerun the same command later. It resumes completed pages and profiles.
+   provided, and rerun the same command later. It resumes completed pages, profiles, and account
+   histories.
 6. Inspect `manifest.json`, `analysis.json`, and `report.md`. Lead with coverage and omitted signals
    before discussing the evidence level.
 7. If burst days exist and browsing is available, search the repository name plus each burst date
@@ -68,8 +71,9 @@ python scripts/ghma.py analyze path/to/raw.json --output-dir audit-output/reanal
 ```
 
 Use `--restart` only to discard a partial checkpoint or overwrite completed artifacts. Use
-`--seed`, `--profile-sample`, and `--max-star-pages` only when the user needs an explicitly bounded
-or repeatable variant; report every override.
+`--seed`, `--profile-sample`, `--network-sample`, and `--max-star-pages` only when the user needs an
+explicitly bounded or repeatable variant; report every override. `--network-sample` is the requested
+size of each target/control cohort, not their combined size.
 
 ## Interpretation contract
 
@@ -79,6 +83,6 @@ Maintain three separate layers:
 2. **Inference:** patterns consistent with anomalous or coordinated activity.
 3. **Attribution:** who caused or purchased activity; out of scope without direct evidence.
 
-The MVP emits `insufficient`, `low`, or `moderate`. `high` is reserved for a future calibrated model
-that includes network evidence and validated alternative-explanation coverage. A `low` result does
-not prove interactions are organic, and `moderate` does not prove fraud.
+The auditor emits `insufficient`, `low`, or `moderate`. `high` remains reserved for a later validated
+model with independent evaluation and alternative-explanation coverage. A `low` result does not
+prove interactions are organic, and `moderate` does not prove fraud.

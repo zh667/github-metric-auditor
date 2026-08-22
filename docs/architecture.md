@@ -32,6 +32,8 @@ Codex Skill -> selects depth, runs the engine, checks external events, explains 
 - detects robust timing anomalies;
 - selects deterministic time-stratified account samples;
 - computes account-age, low-activity, and creation-clustering summaries;
+- computes sub-hour concentration and deterministic target/baseline network cohorts;
+- compares co-starring overlap and synchrony after within-repository background correction;
 - correlates releases with bursts;
 - emits observations and cautious inferences.
 
@@ -52,9 +54,7 @@ Codex Skill -> selects depth, runs the engine, checks external events, explains 
 
 ## Future components
 
-- co-starring and lockstep network analysis;
 - Issue and Fork consistency analysis;
 - historical snapshots and monitoring;
 - comparison reports;
 - optional HTML visualization.
-

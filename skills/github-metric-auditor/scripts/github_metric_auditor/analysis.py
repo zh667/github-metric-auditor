@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from . import ANALYSIS_SCHEMA_VERSION, METHODOLOGY_VERSION, SOFTWARE_VERSION
+from .network import analyze_network, detect_microbursts
 from .utils import utc_now
 
 
@@ -325,7 +326,9 @@ def _profile_rate(summary: dict[str, Any], key: str) -> float | None:
     return summary.get(key, {}).get("rate")
 
 
-def _evidence_families(timing: dict[str, Any], profiles: dict[str, Any]) -> list[dict[str, str]]:
+def _evidence_families(
+    timing: dict[str, Any], profiles: dict[str, Any], network: dict[str, Any]
+) -> list[dict[str, str]]:
     families: list[dict[str, str]] = []
     bursts = timing["bursts"]
     if bursts:
@@ -339,6 +342,15 @@ def _evidence_families(timing: dict[str, Any], profiles: dict[str, Any]) -> list
                     f"{len(bursts)} burst day(s) contain {timing['burst_share']:.1%} "
                     f"of collected stars; maximum is {max_ratio:.1f}x the daily median."
                 ),
+            }
+        )
+
+    if network.get("strength") in {"moderate", "strong"}:
+        families.append(
+            {
+                "family": "co_starring_network",
+                "strength": network["strength"],
+                "reason": network["reason"],
             }
         )
 
@@ -414,6 +426,8 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
     collected_stars = len(stargazers)
     timeline_coverage = min(1.0, collected_stars / declared_stars) if declared_stars else 1.0
     timing = detect_bursts(stargazers)
+    burst_dates = {item["date"] for item in timing["bursts"]}
+    timing["microbursts"] = detect_microbursts(stargazers, burst_dates)
 
     profile_results = raw.get("profile_sample", {}).get("results", {})
     requested_profiles = len(raw.get("profile_sample", {}).get("selection", []))
@@ -450,7 +464,8 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
 
     releases = raw.get("releases", [])
     release_correlations = _release_correlations(timing["bursts"], releases)
-    families = _evidence_families(timing, profiles)
+    network = analyze_network(raw, repository.get("full_name"))
+    families = _evidence_families(timing, profiles, network)
 
     depth = raw.get("collection", {}).get("depth", "unknown")
     if declared_stars < 10 or collected_stars < 10 or timeline_coverage < 0.8:
@@ -460,10 +475,20 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
     else:
         level = "low"
 
-    if timeline_coverage >= 0.95 and (
-        depth == "triage"
-        or profiles["completion_rate"] is None
-        or profiles["completion_rate"] >= 0.9
+    network_requested = sum(network["requested"].values())
+    network_completion_ok = not network_requested or all(
+        (network["completion_rate"][cohort] or 0) >= 0.9
+        for cohort in ("microburst", "baseline")
+        if network["requested"][cohort]
+    )
+    if (
+        timeline_coverage >= 0.95
+        and network_completion_ok
+        and (
+            depth == "triage"
+            or profiles["completion_rate"] is None
+            or profiles["completion_rate"] >= 0.9
+        )
     ):
         completeness = "high"
     elif timeline_coverage >= 0.8:
@@ -482,9 +507,23 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
             f"Only {completed_profiles}/{requested_profiles} selected profiles were available."
         )
     if not requested_profiles:
-        limitations.append("Profile analysis was not run at this depth.")
+        limitations.append("Profile analysis was not run for this audit.")
     limitations.append("External web-event attribution was not checked by the deterministic CLI.")
-    limitations.append("The MVP does not perform co-starring network analysis.")
+    if network["strength"] == "not_run":
+        limitations.append(
+            "Co-starring analysis was not run or no microburst met the sampling threshold."
+        )
+    elif network["strength"] == "insufficient":
+        limitations.append("Co-starring coverage was insufficient for a calibrated network signal.")
+    else:
+        limitations.append(
+            "Co-starring analysis covers only the most recent public Star-history page per "
+            "selected account; capped histories are truncated."
+        )
+        limitations.append(
+            "The time-stratified baseline corrects for exposure inside this repository, not a "
+            "global GitHub population."
+        )
 
     return {
         "schema_version": ANALYSIS_SCHEMA_VERSION,
@@ -511,6 +550,7 @@ def analyze_raw(raw: dict[str, Any]) -> dict[str, Any]:
         "engagement": engagement,
         "timing": timing,
         "profiles": profiles,
+        "network": network,
         "release_correlations": release_correlations,
         "evidence": {
             "level": level,

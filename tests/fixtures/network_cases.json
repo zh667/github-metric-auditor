@@ -1,0 +1,45 @@
+{
+  "coordinated": {
+    "calibration_role": "training",
+    "completed_per_cohort": 30,
+    "repositories": [
+      {"name": "fixture/coordinated-1", "target": 27, "baseline": 3, "target_timing": "synchronized", "baseline_timing": "spread"},
+      {"name": "fixture/coordinated-2", "target": 25, "baseline": 2, "target_timing": "synchronized", "baseline_timing": "spread"},
+      {"name": "fixture/coordinated-3", "target": 23, "baseline": 1, "target_timing": "synchronized", "baseline_timing": "spread"}
+    ],
+    "expected_strength": "strong"
+  },
+  "popular_exposure": {
+    "calibration_role": "training-control",
+    "completed_per_cohort": 30,
+    "repositories": [
+      {"name": "fixture/popular", "target": 27, "baseline": 27, "target_timing": "synchronized", "baseline_timing": "synchronized"}
+    ],
+    "expected_strength": "none"
+  },
+  "organic_viral": {
+    "calibration_role": "training-control",
+    "completed_per_cohort": 30,
+    "repositories": [
+      {"name": "fixture/shared-interest", "target": 25, "baseline": 2, "target_timing": "spread", "baseline_timing": "spread"}
+    ],
+    "expected_strength": "none"
+  },
+  "missing_history": {
+    "calibration_role": "training-control",
+    "completed_per_cohort": 10,
+    "repositories": [
+      {"name": "fixture/incomplete", "target": 10, "baseline": 0, "target_timing": "synchronized", "baseline_timing": "spread"}
+    ],
+    "expected_strength": "insufficient"
+  },
+  "holdout": {
+    "calibration_role": "holdout",
+    "completed_per_cohort": 30,
+    "repositories": [
+      {"name": "fixture/holdout-1", "target": 19, "baseline": 2, "target_timing": "synchronized", "baseline_timing": "spread"},
+      {"name": "fixture/holdout-2", "target": 18, "baseline": 1, "target_timing": "synchronized", "baseline_timing": "spread"}
+    ],
+    "expected_strength": "moderate"
+  }
+}

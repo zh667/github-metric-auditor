@@ -6,7 +6,9 @@ from typing import Any
 
 import pytest
 from github_metric_auditor.github import (
+    RateLimitError,
     _minimal_profile,
+    _minimal_star_event,
     _planned_pages,
     collect_raw,
     parse_repository,
@@ -77,6 +79,26 @@ def test_minimal_profile_discards_unneeded_text() -> None:
     }
 
 
+def test_minimal_star_event_discards_repository_metadata() -> None:
+    event = _minimal_star_event(
+        {
+            "starred_at": "2026-01-01T00:00:00Z",
+            "repo": {
+                "full_name": "example/repository",
+                "stargazers_count": 42,
+                "description": "discarded",
+                "owner": {"login": "discarded-owner"},
+            },
+        }
+    )
+
+    assert event == {
+        "repository": "example/repository",
+        "starred_at": "2026-01-01T00:00:00Z",
+        "stargazers_count": 42,
+    }
+
+
 class FakeClient:
     authenticated = True
 
@@ -120,12 +142,74 @@ class FakeClient:
         raise AssertionError(f"Unexpected endpoint: {endpoint}")
 
 
+class FakeNetworkClient:
+    authenticated = True
+
+    def __init__(self, fail_after_network: int | None = None) -> None:
+        self.fail_after_network = fail_after_network
+        self.network_calls: list[str] = []
+
+    def get_json(
+        self,
+        endpoint: str,
+        params: dict[str, Any] | None = None,
+        accept: str = "application/vnd.github+json",
+    ) -> tuple[Any, dict[str, str]]:
+        if endpoint == "/repos/owner/network-repo":
+            return {
+                "id": 100,
+                "full_name": "owner/network-repo",
+                "html_url": "https://github.com/owner/network-repo",
+                "created_at": "2020-01-01T00:00:00Z",
+                "updated_at": "2026-01-01T00:00:00Z",
+                "pushed_at": "2026-01-01T00:00:00Z",
+                "stargazers_count": 50,
+                "forks_count": 1,
+                "subscribers_count": 1,
+            }, {}
+        if endpoint.endswith(("/issues", "/pulls", "/contributors", "/releases")):
+            return [], {}
+        if endpoint.endswith("/stargazers"):
+            assert accept == "application/vnd.github.star+json"
+            baseline = [
+                {
+                    "starred_at": f"2026-01-{day + 1:02d}T12:00:00Z",
+                    "user": {"login": f"baseline-{day:02d}", "type": "User"},
+                }
+                for day in range(30)
+            ]
+            burst = [
+                {
+                    "starred_at": f"2026-01-16T00:{index:02d}:00Z",
+                    "user": {"login": f"burst-{index:02d}", "type": "User"},
+                }
+                for index in range(20)
+            ]
+            return baseline + burst, {}
+        if endpoint.startswith("/users/") and endpoint.endswith("/starred"):
+            self.network_calls.append(endpoint)
+            if self.fail_after_network == len(self.network_calls):
+                raise RateLimitError(endpoint, "2026-01-02T00:00:00Z", "synthetic limit")
+            login = endpoint.split("/")[2]
+            return [
+                {
+                    "starred_at": "2026-01-01T00:00:00Z",
+                    "repo": {
+                        "full_name": f"fixture/shared-{login}",
+                        "stargazers_count": 10,
+                    },
+                }
+            ], {"Link": '<https://api.github.com/user/starred?page=2>; rel="last"'}
+        raise AssertionError(f"Unexpected endpoint: {endpoint}")
+
+
 def test_collection_writes_resumable_sanitized_checkpoint(tmp_path: Path) -> None:
     raw, partial = collect_raw(
         "owner/repo",
         tmp_path,
         depth="triage",
         profile_sample_size=0,
+        network_sample_size=0,
         seed=7,
         max_star_pages=10,
         client=FakeClient(),
@@ -149,6 +233,7 @@ def test_resume_rejects_changed_collection_options(tmp_path: Path) -> None:
         tmp_path,
         depth="triage",
         profile_sample_size=0,
+        network_sample_size=0,
         seed=7,
         max_star_pages=10,
         client=FakeClient(),
@@ -160,7 +245,44 @@ def test_resume_rejects_changed_collection_options(tmp_path: Path) -> None:
             tmp_path,
             depth="triage",
             profile_sample_size=0,
+            network_sample_size=0,
             seed=7,
             max_star_pages=20,
             client=FakeClient(),
         )
+
+
+def test_network_collection_checkpoints_resumes_and_records_truncation(tmp_path: Path) -> None:
+    interrupted = FakeNetworkClient(fail_after_network=5)
+    with pytest.raises(RateLimitError):
+        collect_raw(
+            "owner/network-repo",
+            tmp_path,
+            depth="standard",
+            profile_sample_size=0,
+            network_sample_size=20,
+            seed=7,
+            max_star_pages=10,
+            client=interrupted,
+        )
+
+    checkpoint = json.loads((tmp_path / "raw.partial.json").read_text(encoding="utf-8"))
+    completed_before_resume = set(checkpoint["network_sample"]["results"])
+    assert len(completed_before_resume) == 4
+
+    resumed = FakeNetworkClient()
+    raw, _ = collect_raw(
+        "owner/network-repo",
+        tmp_path,
+        depth="standard",
+        profile_sample_size=0,
+        network_sample_size=20,
+        seed=7,
+        max_star_pages=10,
+        client=resumed,
+    )
+
+    resumed_logins = {endpoint.split("/")[2] for endpoint in resumed.network_calls}
+    assert completed_before_resume.isdisjoint(resumed_logins)
+    assert len(raw["network_sample"]["results"]) == 40
+    assert all(item["truncated"] for item in raw["network_sample"]["results"].values())

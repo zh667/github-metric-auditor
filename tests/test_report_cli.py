@@ -22,6 +22,43 @@ def test_report_is_aggregate_and_manifest_hashes_match(tmp_path: Path, synthetic
         assert manifest["files"][name]["sha256"] == digest
 
 
+def test_report_redacts_network_account_and_repository_identities(
+    tmp_path: Path, synthetic_raw: dict
+) -> None:
+    selection = [
+        {
+            "login": "sensitive-account",
+            "starred_at": "2026-01-16T00:00:00Z",
+            "cohort": "microburst",
+        }
+    ]
+    synthetic_raw["network_sample"] = {
+        "selection": selection,
+        "results": {
+            "sensitive-account": {
+                **selection[0],
+                "status": "ok",
+                "events": [
+                    {
+                        "repository": "sensitive/other-repository",
+                        "starred_at": "2026-01-01T00:00:00Z",
+                        "stargazers_count": 123,
+                    }
+                ],
+                "truncated": False,
+            }
+        },
+    }
+
+    paths = write_artifacts(synthetic_raw, tmp_path)
+    report = paths["report"].read_text(encoding="utf-8")
+    analysis = paths["analysis"].read_text(encoding="utf-8")
+
+    assert "sensitive-account" not in report
+    assert "sensitive/other-repository" not in report
+    assert "sensitive/other-repository" in analysis
+
+
 def test_cli_analyzes_saved_fixture(tmp_path: Path, synthetic_raw: dict) -> None:
     source = tmp_path / "fixture.json"
     output = tmp_path / "output"

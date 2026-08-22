@@ -2,7 +2,7 @@
 
 Evidence-first, reproducible audits of suspicious GitHub repository metrics.
 
-> Status: Star-audit MVP. This project detects anomalous interaction patterns; it does not prove
+> Status: Star + network audit v0.2. This project detects anomalous interaction patterns; it does not prove
 > that a repository owner purchased or coordinated activity.
 
 ## Why
@@ -14,16 +14,19 @@ GitHub stars are useful popularity signals, but a raw count does not explain how
 
 GitHub Metric Auditor aims to connect those ends with a local, inspectable workflow that preserves raw evidence, reports coverage and uncertainty, and searches for legitimate release or publicity events before interpreting anomalies.
 
-## What the MVP does
+## What the auditor does
 
 - Collects repository metrics, timestamped Stargazer pages, releases, and public profile samples.
-- Detects robust daily burst candidates and compares burst-period profiles with a time-stratified
-  baseline.
+- Detects robust daily bursts and measures their densest 1, 5, 10, 30, and 60-minute windows.
+- Compares burst-period profiles with a time-stratified baseline.
+- For qualifying microbursts, compares co-starring overlap and 30-minute synchrony against a
+  same-size, time-stratified account cohort. Popular repositories do not qualify from raw overlap
+  alone.
 - Preserves raw evidence, analysis JSON, an aggregate Markdown report, and a SHA-256 manifest.
-- Checkpoints every page and profile so rate-limited collection can resume.
+- Checkpoints every page, profile, and public account-history request so collection can resume.
 - Runs with Python's standard library; development and tests use Pytest and Ruff.
 
-Network analysis, Issue/Fork consistency analysis, comparisons, and monitoring are on the roadmap.
+Issue/Fork consistency analysis, comparisons, and monitoring remain on the roadmap.
 
 ## Quick start
 
@@ -44,7 +47,7 @@ The default artifact directory is `audit-output/owner-repo/`. A successful run c
 - `report.md` — aggregate human-readable report without account identifiers;
 - `manifest.json` — versions, seed, coverage, and artifact hashes.
 
-For a quick pass without profile requests:
+For a quick pass without profile or account-history requests:
 
 ```powershell
 python skills/github-metric-auditor/scripts/ghma.py audit owner/repo --depth triage
@@ -52,6 +55,8 @@ python skills/github-metric-auditor/scripts/ghma.py audit owner/repo --depth tri
 
 If GitHub rate-limits a run, keep `raw.partial.json` and rerun the same command after reset. Use
 `--restart` only when you intend to discard the checkpoint or overwrite completed artifacts.
+Standard mode requests up to 60 accounts per network cohort when a qualifying microburst exists.
+Use `--network-sample 0` to skip that phase or another non-negative value to bound it explicitly.
 
 ## Install the Codex Skill
 
@@ -80,13 +85,14 @@ Reports separate:
 3. **Attribution** — a claim about who caused or purchased the activity.
 
 The automated workflow covers the first two layers. Attribution requires direct evidence and is out
-of scope for the MVP. A `low` result does not prove organic activity, and a `moderate` result does
+of scope. A `low` result does not prove organic activity, and a `moderate` result does
 not prove fraud.
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
 - [Methodology](docs/methodology.md)
+- [Network methodology](docs/network-methodology.md)
 - [Report contract](docs/report-contract.md)
 - [Roadmap](docs/roadmap.md)
 - [Security policy](SECURITY.md)

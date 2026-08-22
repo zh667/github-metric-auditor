@@ -36,6 +36,7 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     engagement = analysis["engagement"]
     timing = analysis["timing"]
     profiles = analysis["profiles"]
+    network = analysis["network"]
     evidence = analysis["evidence"]
 
     lines = [
@@ -77,8 +78,8 @@ def render_markdown(analysis: dict[str, Any]) -> str:
         f"| Contributors | {_number(engagement['contributors'])} | "
         f"{_number(engagement['contributors_per_star'])} |",
         "",
-        "These ratios are observations. The MVP does not apply one universal healthy range across "
-        "different repository types.",
+        "These ratios are observations. The auditor does not apply one universal healthy range "
+        "across different repository types.",
         "",
         "## Observation — star timing",
         "",
@@ -110,6 +111,33 @@ def render_markdown(analysis: dict[str, Any]) -> str:
         )
     else:
         lines.extend(["No burst day crossed the provisional robust threshold.", ""])
+
+    microbursts = timing.get("microbursts", {}).get("candidate_days", [])
+    if microbursts:
+        lines.extend(
+            [
+                "### Sub-hour concentration on burst days",
+                "",
+                "| Date | 1m | 5m | 10m | 30m | 60m | 30m share of day | Network cohort |",
+                "|---|---:|---:|---:|---:|---:|---:|---|",
+            ]
+        )
+        for candidate in microbursts:
+            windows = candidate["windows"]
+            lines.append(
+                f"| {candidate['date']} | {windows['1']['count']} | {windows['5']['count']} | "
+                f"{windows['10']['count']} | {windows['30']['count']} | "
+                f"{windows['60']['count']} | {_percent(candidate['primary_share_of_day'])} | "
+                f"{'yes' if candidate['qualifies_for_network_sample'] else 'no'} |"
+            )
+        lines.extend(
+            [
+                "",
+                "Window counts are inclusive rolling maxima. A network cohort requires at least "
+                "8 stars and 25% of that burst day's stars inside the densest 30-minute window.",
+                "",
+            ]
+        )
 
     daily = timing["daily_counts"]
     if len(daily) <= 90:
@@ -158,6 +186,56 @@ def render_markdown(analysis: dict[str, Any]) -> str:
                 f"Largest rolling 14-day creation cluster: **{cluster['count']} / "
                 f"{cluster['known_creation_dates']} ({_percent(cluster['share'])})**, "
                 f"from {cluster['start']} through {cluster['end']}.",
+                "",
+            ]
+        )
+
+    lines.extend(
+        [
+            "## Observation — background-adjusted co-starring",
+            "",
+            f"Method: `{network['method']}`. Signal: **{network['strength']}**. "
+            f"{network['reason']}",
+            "",
+            "| Cohort | Requested | Completed | Completion | Truncated histories |",
+            "|---|---:|---:|---:|---:|",
+            f"| Microburst | {network['requested']['microburst']} | "
+            f"{network['completed']['microburst']} | "
+            f"{_percent(network['completion_rate']['microburst'])} | "
+            f"{network['truncated_accounts']['microburst']} |",
+            f"| Time-stratified baseline | {network['requested']['baseline']} | "
+            f"{network['completed']['baseline']} | "
+            f"{_percent(network['completion_rate']['baseline'])} | "
+            f"{network['truncated_accounts']['baseline']} |",
+            "",
+        ]
+    )
+    network_rows = network.get("repositories", [])[:10]
+    if network_rows:
+        lines.extend(
+            [
+                "Repository identities are intentionally omitted from this human-facing report; "
+                "ranked aggregate values remain reproducible in `analysis.json` and raw evidence.",
+                "",
+                "| Rank | Target overlap | Baseline overlap | Overlap excess | Target max 30m | "
+                "Baseline max 30m | Synchrony excess | Qualifies |",
+                "|---:|---:|---:|---:|---:|---:|---:|---|",
+            ]
+        )
+        for rank, row in enumerate(network_rows, start=1):
+            lines.append(
+                f"| {rank} | {row['microburst_accounts']} "
+                f"({_percent(row['microburst_share'])}) | {row['baseline_accounts']} "
+                f"({_percent(row['baseline_share'])}) | {_percent(row['overlap_excess'])} | "
+                f"{row['microburst_max_30m']} | {row['baseline_max_30m']} | "
+                f"{_percent(row['synchrony_excess'])} | "
+                f"{'yes' if row['qualifies'] else 'no'} |"
+            )
+        lines.extend(
+            [
+                "",
+                "High raw overlap alone does not qualify: both overlap and 30-minute synchrony "
+                "must exceed the same-size baseline by calibrated margins.",
                 "",
             ]
         )
@@ -226,7 +304,8 @@ def render_markdown(analysis: dict[str, Any]) -> str:
             "- A dated launch, article, conference talk, social post, or community discussion that "
             "matches a burst.",
             "- Higher timeline or profile coverage if the current collection is incomplete.",
-            "- Co-starring network evidence showing natural diversity or coordinated overlap.",
+            "- Broader account-history coverage or an independent population baseline that "
+            "confirms or weakens the observed network contrast.",
             "",
             "## Attribution boundary",
             "",

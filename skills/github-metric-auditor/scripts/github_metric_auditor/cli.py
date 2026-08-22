@@ -32,13 +32,18 @@ def _parser() -> argparse.ArgumentParser:
         "--depth",
         choices=("triage", "standard"),
         default="standard",
-        help="triage skips profiles; standard adds deterministic profile sampling",
+        help="triage skips account sampling; standard adds profiles and network cohorts",
     )
     audit.add_argument("--output-dir", type=Path, help="Artifact directory")
     audit.add_argument(
         "--profile-sample",
         type=int,
         help="Requested public profile sample size (standard default: 60)",
+    )
+    audit.add_argument(
+        "--network-sample",
+        type=int,
+        help="Requested accounts per network cohort (standard default: 60)",
     )
     audit.add_argument("--seed", type=int, help="Sampling seed (stable repository seed by default)")
     audit.add_argument(
@@ -97,10 +102,14 @@ def _run_audit(args: argparse.Namespace) -> int:
     profile_sample = args.profile_sample
     if profile_sample is None:
         profile_sample = 0 if args.depth == "triage" else 60
+    network_sample = args.network_sample
+    if network_sample is None:
+        network_sample = 0 if args.depth == "triage" else 60
     max_star_pages = args.max_star_pages
     if max_star_pages is None:
         max_star_pages = 10 if args.depth == "triage" else 100
     _validate_non_negative("--profile-sample", profile_sample)
+    _validate_non_negative("--network-sample", network_sample)
     _validate_non_negative("--max-star-pages", max_star_pages)
 
     raw, partial_path = collect_raw(
@@ -108,6 +117,7 @@ def _run_audit(args: argparse.Namespace) -> int:
         output_dir,
         depth=args.depth,
         profile_sample_size=profile_sample,
+        network_sample_size=network_sample,
         seed=args.seed,
         max_star_pages=max_star_pages,
         restart=args.restart,
