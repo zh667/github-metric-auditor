@@ -1,0 +1,24 @@
+name: Methodology proposal
+description: Propose a signal, threshold, sampling, or evidence-level change.
+title: "[Methodology]: "
+labels: ["methodology"]
+body:
+  - type: textarea
+    attributes:
+      label: Proposed change
+      description: Describe the observable behavior or method that should change.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Evidence
+      description: Link the research, data, or experiment supporting the change.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected error tradeoff
+      description: Explain possible false positives and false negatives.
+    validations:
+      required: true
+
