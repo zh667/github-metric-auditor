@@ -1,0 +1,60 @@
+# Architecture
+
+## One engine, thin adapters
+
+The deterministic Python engine lives inside the installable Skill directory so the Skill remains self-contained. The repository-level Python package exposes the same engine as a CLI rather than maintaining a second implementation.
+
+```text
+GitHub REST API
+      |
+      v
+collector -> raw.json -> analyzer -> analysis.json -> renderer -> report.md
+                            |
+                            v
+                       manifest.json
+
+Codex Skill -> selects depth, runs the engine, checks external events, explains limits
+```
+
+## Responsibilities
+
+### Collector
+
+- validates repository identifiers;
+- paginates GitHub REST responses;
+- records API version, retrieval time, page counts, and coverage;
+- saves resumable checkpoints;
+- excludes authentication material from every artifact.
+
+### Analyzer
+
+- builds the star timeline;
+- detects robust timing anomalies;
+- selects deterministic time-stratified account samples;
+- computes account-age, low-activity, and creation-clustering summaries;
+- correlates releases with bursts;
+- emits observations and cautious inferences.
+
+### Renderer
+
+- writes aggregate Markdown and machine-readable JSON;
+- records missing and unexecuted signals;
+- keeps account identifiers out of the public report by default;
+- never attributes intent to repository owners.
+
+### Agent adapter
+
+- chooses triage or standard depth;
+- runs the deterministic engine;
+- searches for external events when web access is available;
+- distinguishes “not found” from “not checked”;
+- presents alternative explanations and next checks.
+
+## Future components
+
+- co-starring and lockstep network analysis;
+- Issue and Fork consistency analysis;
+- historical snapshots and monitoring;
+- comparison reports;
+- optional HTML visualization.
+
