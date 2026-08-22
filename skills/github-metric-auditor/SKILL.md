@@ -1,6 +1,6 @@
 ---
 name: github-metric-auditor
-description: Audit a public GitHub repository for suspicious or inconsistent Star activity using reproducible evidence, coverage checks, and calibrated language. Use when a user asks whether GitHub Stars look manipulated, fake, bought, anomalous, or inconsistent with Issues, Forks, and contributors; do not use for ordinary popularity rankings or code-quality reviews.
+description: Audit, compare, or track public GitHub repository Star activity using reproducible evidence, coverage checks, local snapshots, and calibrated language. Use when a user asks whether Stars look manipulated, fake, bought, anomalous, inconsistent with Issues or Forks, different from a matched repository, or changed over time; do not use for ordinary popularity rankings or code-quality reviews.
 ---
 
 # GitHub Metric Auditor
@@ -23,6 +23,8 @@ Read [methodology.md](references/methodology.md) and
 [privacy-and-language.md](references/privacy-and-language.md) before interpreting results. Read
 [network-methodology.md](references/network-methodology.md) when a network cohort was collected, and
 [community-methodology.md](references/community-methodology.md) when Issue/Fork pages were collected.
+Read [comparison-methodology.md](references/comparison-methodology.md) before comparing repositories
+or interpreting snapshot changes.
 Read
 [github-api-notes.md](references/github-api-notes.md) when collection fails or rate limits matter.
 Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
@@ -57,6 +59,12 @@ Use [signal-catalog.md](references/signal-catalog.md) for signal definitions and
    explanation, coverage, limitations, and what additional evidence would change the conclusion.
    Link the local Markdown report and machine-readable artifacts when useful.
 
+For multiple repositories, audit them at matching depth and budgets, then use `compare`. Do not
+manually compare mismatched reports after the command rejects their coverage contract. For changes
+over time, use `diff` with two completed raw artifacts or `monitor` to append one explicit read-only
+snapshot. Keep `changes.local.json` private because it contains account identifiers. Do not create a
+schedule unless the user separately asks for recurring monitoring.
+
 ## Useful commands
 
 Fast triage:
@@ -69,6 +77,24 @@ Re-analyze preserved evidence after a methodology or renderer update:
 
 ```powershell
 python scripts/ghma.py analyze path/to/raw.json --output-dir audit-output/reanalysis
+```
+
+Matched repository comparison:
+
+```powershell
+python scripts/ghma.py compare path/to/audit-a path/to/audit-b --output-dir comparison-output
+```
+
+Same-repository snapshot diff:
+
+```powershell
+python scripts/ghma.py diff path/to/earlier path/to/later --output-dir diff-output
+```
+
+Append one local monitoring snapshot:
+
+```powershell
+python scripts/ghma.py monitor owner/repo --history-dir audit-history/owner-repo
 ```
 
 Use `--restart` only to discard a partial checkpoint or overwrite completed artifacts. Use

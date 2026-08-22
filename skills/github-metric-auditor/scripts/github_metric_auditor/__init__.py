@@ -1,7 +1,7 @@
 """GitHub Metric Auditor deterministic analysis engine."""
 
-SOFTWARE_VERSION = "0.3.0"
-METHODOLOGY_VERSION = "0.3"
+SOFTWARE_VERSION = "0.4.0"
+METHODOLOGY_VERSION = "0.4"
 RAW_SCHEMA_VERSION = "1.2"
 ANALYSIS_SCHEMA_VERSION = "1.2"
 

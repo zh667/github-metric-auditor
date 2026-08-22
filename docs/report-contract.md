@@ -22,3 +22,15 @@ reports contain aggregate values by default. Raw local evidence may retain accou
 co-starred repository names for reproducibility. Those identities are omitted from Markdown ranks.
 Issue titles and bodies are never retained; normalized title fingerprints remain only in raw local
 evidence and are not copied to analysis or Markdown.
+
+Matched repository comparisons write `comparison.json`, aggregate `report.md`, and `manifest.json`.
+The command refuses inputs with mismatched methodology, depth, completeness class, phase
+availability, or materially different coverage.
+
+Snapshot differences write aggregate `diff.json`, aggregate `report.md`, local-only
+`changes.local.json`, and `manifest.json`. Added, removed, and timestamp-changed account identifiers
+appear only in the local file. Every change is described as an observed state transition rather
+than evidence of intent.
+
+Local monitoring stores each successful audit in a timestamped directory and maintains
+`history.json` with software/methodology versions, depth, coverage, and raw-artifact hashes.

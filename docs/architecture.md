@@ -46,6 +46,15 @@ Codex Skill -> selects depth, runs the engine, checks external events, explains 
 - keeps account identifiers out of the public report by default;
 - never attributes intent to repository owners.
 
+### Comparison and history
+
+- validates matched methodology, analysis depth, signal availability, and coverage before a
+  cross-repository comparison;
+- compares two raw snapshots of the same repository as observed public state, not causal evidence;
+- keeps changed account identifiers in `changes.local.json` and out of aggregate reports;
+- appends versioned snapshots and hashes to a local `history.json` index;
+- performs one read-only collection per explicit `monitor` invocation and does not schedule itself.
+
 ### Agent adapter
 
 - chooses triage or standard depth;
@@ -56,6 +65,4 @@ Codex Skill -> selects depth, runs the engine, checks external events, explains 
 
 ## Future components
 
-- historical snapshots and monitoring;
-- comparison reports;
 - optional HTML visualization.
