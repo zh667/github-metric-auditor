@@ -17,6 +17,9 @@ limit, so authenticated `gh` is recommended for standard audits.
   history and are checkpointed individually. A `Link` last page greater than 1 marks truncation.
 - Repository Issues are requested with `state=all`, `sort=created`, and `direction=asc`; entries
   containing `pull_request` are excluded because GitHub's Issues endpoint returns both types.
+- GitHub may return cursor-only pagination for Issue counts. The collector follows `rel="next"`
+  links within the configured community-page budget instead of assuming that a missing `rel="last"`
+  means one result.
 - Repository Forks are requested with `sort=oldest`. Issue and Fork pages use independent,
   deterministic page plans and are checkpointed page by page.
 
@@ -33,7 +36,7 @@ claim deletion without corroboration.
 ## Coverage
 
 For repositories larger than the configured page cap, the engine selects pages across the timeline.
-Timeline coverage below 80% forces `insufficient` evidence in methodology `0.3`, even if sampled pages look
-unusual. Raise the cap or use a later network method before making a stronger inference.
+Timeline coverage below 80% forces `insufficient` evidence in methodology `0.4`, even if sampled
+pages look unusual. Raise the cap or use a later network method before making a stronger inference.
 An Issue/Fork stream with at least eight declared events also requires 80% page coverage before it
 can contribute a consistency signal.

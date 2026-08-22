@@ -2,7 +2,7 @@
 
 Evidence-first, reproducible audits of suspicious GitHub repository metrics.
 
-> Status: Star + network + Issue/Fork audit v0.3. This project detects anomalous interaction patterns; it does not prove
+> Status: audit, matched comparison, and local snapshot history v0.4. This project detects anomalous interaction patterns; it does not prove
 > that a repository owner purchased or coordinated activity.
 
 ## Why
@@ -26,9 +26,14 @@ GitHub Metric Auditor aims to connect those ends with a local, inspectable workf
   descriptor groups, visible post-Fork pushes, and overlap with the Star microburst cohort.
 - Preserves raw evidence, analysis JSON, an aggregate Markdown report, and a SHA-256 manifest.
 - Checkpoints every Star, Issue, and Fork page, profile, and public account-history request.
+- Compares repositories only when methodology, depth, signal availability, and coverage are
+  compatible.
+- Diffs two snapshots of one repository, keeping changed account identifiers in a local-only
+  artifact and aggregate counts in the Markdown report.
+- Appends one read-only snapshot per `monitor` invocation; scheduling remains outside the Skill.
 - Runs with Python's standard library; development and tests use Pytest and Ruff.
 
-Repository comparisons and monitoring remain on the roadmap.
+The project does not automatically schedule collection or interact with target repositories.
 
 ## Quick start
 
@@ -60,6 +65,25 @@ If GitHub rate-limits a run, keep `raw.partial.json` and rerun the same command 
 Standard mode requests up to 60 accounts per network cohort when a qualifying microburst exists.
 Use `--network-sample 0` to skip that phase or another non-negative value to bound it explicitly.
 Use `--max-community-pages` to bound the independently sampled Issue and Fork page sets.
+
+Compare two or more completed audits only when their collection contracts match:
+
+```powershell
+python skills/github-metric-auditor/scripts/ghma.py compare audit-a audit-b --output-dir comparison-output
+```
+
+Compare two snapshots of the same repository:
+
+```powershell
+python skills/github-metric-auditor/scripts/ghma.py diff earlier-audit later-audit --output-dir diff-output
+```
+
+Append one snapshot to a local history. The second and later runs also write an aggregate diff from
+the previous snapshot:
+
+```powershell
+python skills/github-metric-auditor/scripts/ghma.py monitor owner/repo --history-dir audit-history/owner-repo
+```
 
 ## Install the Codex Skill
 
@@ -97,6 +121,7 @@ not prove fraud.
 - [Methodology](docs/methodology.md)
 - [Network methodology](docs/network-methodology.md)
 - [Issue/Fork methodology](docs/community-methodology.md)
+- [Comparison and monitoring methodology](docs/comparison-methodology.md)
 - [Report contract](docs/report-contract.md)
 - [Roadmap](docs/roadmap.md)
 - [Security policy](SECURITY.md)

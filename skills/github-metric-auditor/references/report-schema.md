@@ -3,7 +3,7 @@
 All JSON files are UTF-8 and use explicit `schema_version`, `software_version`, and
 `methodology_version` fields where applicable.
 
-Methodology `0.3` writes raw and analysis schema `1.2`. The analyzer accepts older evidence that
+Methodology `0.4` writes raw and analysis schema `1.2`. The analyzer accepts older evidence that
 lacks `network_sample`, `issue_pages`, or `fork_pages` and records those phases as `not_run`.
 
 ## raw.json
@@ -43,3 +43,20 @@ It also excludes Issue/Fork account identifiers and title fingerprints.
 
 Records generation time, versions, repository, seed, coverage, and SHA-256 hashes for the three
 primary artifacts. Verify these hashes before treating a copied report and raw evidence as one audit.
+
+## comparison.json
+
+Contains only aggregate rows from two or more compatible `analysis.json` artifacts. Compatibility
+requires matched methodology, depth, completeness class, signal availability, and bounded coverage
+differences. Its companion report is aggregate and its manifest hashes every source analysis.
+
+## diff.json and changes.local.json
+
+`diff.json` contains aggregate declared and observed Star-state changes between two snapshots of the
+same repository. `changes.local.json` contains the corresponding public account identifiers and must
+remain local by default. The companion manifest hashes both source raw artifacts and every output.
+
+## history.json
+
+Indexes timestamped local snapshots with collection time, software/methodology versions, depth,
+coverage, and the raw artifact hash. It contains no account identifiers.

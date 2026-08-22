@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from github_metric_auditor.github import (
     RateLimitError,
+    _endpoint_count,
     _minimal_fork,
     _minimal_issue,
     _minimal_profile,
@@ -164,10 +165,8 @@ class FakeClient:
                 "subscribers_count": 1,
             }, {}
         if endpoint.endswith("/issues"):
-            if (params or {}).get("per_page") == 1:
-                return [], {
-                    "Link": '<https://api.github.com/repositories/99/issues?page=3>; rel="last"'
-                }
+            if "sort" not in (params or {}):
+                return [{"id": index} for index in range(3)], {}
             assert (params or {}).get("state") == "all"
             assert (params or {}).get("sort") == "created"
             assert (params or {}).get("direction") == "asc"
@@ -193,7 +192,7 @@ class FakeClient:
                 },
             ], {}
         if endpoint.endswith("/pulls"):
-            return [], {"Link": '<https://api.github.com/repositories/99/pulls?page=1>; rel="last"'}
+            return [{"id": 1}], {}
         if endpoint.endswith("/contributors"):
             return [{"login": "contributor"}], {}
         if endpoint.endswith("/forks"):
@@ -218,6 +217,35 @@ class FakeClient:
                 for index in range(3)
             ], {}
         raise AssertionError(f"Unexpected endpoint: {endpoint}")
+
+
+class CursorCountClient:
+    authenticated = True
+
+    def get_json(
+        self,
+        endpoint: str,
+        params: dict[str, Any] | None = None,
+        accept: str = "application/vnd.github+json",
+    ) -> tuple[Any, dict[str, str]]:
+        del accept
+        if (params or {}).get("after") == "cursor-1":
+            return [{"id": index} for index in range(50)], {}
+        return [{"id": index} for index in range(100)], {
+            "Link": (
+                "<https://api.github.com/repositories/99/issues?state=all&per_page=100"
+                '&after=cursor-1>; rel="next"'
+            )
+        }
+
+
+def test_endpoint_count_follows_cursor_pagination() -> None:
+    assert _endpoint_count(CursorCountClient(), "/repositories/99/issues") == 150
+
+
+def test_endpoint_count_refuses_cursor_pagination_beyond_budget() -> None:
+    with pytest.raises(ValueError, match="increase the community-page budget"):
+        _endpoint_count(CursorCountClient(), "/repositories/99/issues", maximum_pages=1)
 
 
 class FakeNetworkClient:

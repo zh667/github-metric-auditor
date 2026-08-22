@@ -191,16 +191,71 @@ def _last_page(link_header: str | None) -> int | None:
     return None
 
 
+def _related_link(link_header: str | None, relation: str) -> str | None:
+    if not link_header:
+        return None
+    marker = f'rel="{relation}"'
+    for part in link_header.split(","):
+        if marker not in part:
+            continue
+        match = re.search(r"<([^>]+)>", part)
+        if match:
+            return match.group(1)
+    return None
+
+
+def _link_request(url: str) -> tuple[str, dict[str, str]]:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname != "api.github.com":
+        raise ValueError("GitHub pagination link points outside api.github.com")
+    params = {key: values[-1] for key, values in parse_qs(parsed.query).items() if values}
+    return parsed.path, params
+
+
 def _endpoint_count(
-    client: GitHubClient, endpoint: str, params: dict[str, Any] | None = None
+    client: GitHubClient,
+    endpoint: str,
+    params: dict[str, Any] | None = None,
+    maximum_pages: int = 100,
 ) -> int:
     request_params = dict(params or {})
-    request_params.update({"per_page": 1, "page": 1})
+    request_params.update({"per_page": 100, "page": 1})
     data, headers = client.get_json(endpoint, request_params)
+    if not isinstance(data, list):
+        return 0
+
     last = _last_page(headers.get("Link"))
     if last is not None:
-        return last
-    return len(data) if isinstance(data, list) else 0
+        if last <= 1:
+            return len(data)
+        last_params = dict(request_params)
+        last_params["page"] = last
+        last_data, _ = client.get_json(endpoint, last_params)
+        if not isinstance(last_data, list):
+            raise ValueError(f"Expected a list while counting {endpoint}")
+        return (last - 1) * 100 + len(last_data)
+
+    total = len(data)
+    next_link = _related_link(headers.get("Link"), "next")
+    completed_pages = 1
+    seen: set[str] = set()
+    while next_link:
+        if completed_pages >= maximum_pages:
+            raise ValueError(
+                f"Could not count {endpoint} within {maximum_pages} cursor pages; increase the "
+                "community-page budget"
+            )
+        if next_link in seen:
+            raise ValueError(f"GitHub returned a repeated pagination link for {endpoint}")
+        seen.add(next_link)
+        next_endpoint, next_params = _link_request(next_link)
+        page_data, page_headers = client.get_json(next_endpoint, next_params)
+        if not isinstance(page_data, list):
+            raise ValueError(f"Expected a list while counting {endpoint}")
+        total += len(page_data)
+        completed_pages += 1
+        next_link = _related_link(page_headers.get("Link"), "next")
+    return total
 
 
 def _planned_pages(total_pages: int, maximum_pages: int) -> list[int]:
@@ -458,10 +513,24 @@ def collect_raw(
         _checkpoint(partial_path, raw)
 
     if not raw["community"]:
-        issue_like_total = _endpoint_count(github, f"{repository_path}/issues", {"state": "all"})
-        pulls_total = _endpoint_count(github, f"{repository_path}/pulls", {"state": "all"})
+        count_page_budget = max(1, max_community_pages)
+        issue_like_total = _endpoint_count(
+            github,
+            f"{repository_path}/issues",
+            {"state": "all"},
+            maximum_pages=count_page_budget,
+        )
+        pulls_total = _endpoint_count(
+            github,
+            f"{repository_path}/pulls",
+            {"state": "all"},
+            maximum_pages=count_page_budget,
+        )
         contributors_total = _endpoint_count(
-            github, f"{repository_path}/contributors", {"anon": "true"}
+            github,
+            f"{repository_path}/contributors",
+            {"anon": "true"},
+            maximum_pages=count_page_budget,
         )
         raw["community"] = {
             "issues_total": max(0, issue_like_total - pulls_total),

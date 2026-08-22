@@ -30,7 +30,15 @@
 
 ## Milestone 4 — Comparison and monitoring
 
-- repeatable repository comparison;
-- snapshot history;
-- added and removed stars;
-- a separate monitor Skill only if recurring use is validated.
+- [x] repeatable repository comparison with compatibility gates;
+- [x] versioned local snapshot history;
+- [x] aggregate added and removed Star observations with local-only identities;
+- [x] one-shot local monitoring with no built-in scheduler or target interaction;
+- [x] retain monitoring in the main Skill until recurring use justifies a narrower Skill.
+
+## Milestone 5 — 1.0 stabilization
+
+- broader holdout and real-repository regression coverage;
+- compatibility and upgrade guarantees for public artifact schemas;
+- installation, release, and migration documentation;
+- tagged release after Windows and Ubuntu forward validation.
